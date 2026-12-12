@@ -1,6 +1,6 @@
 # Denoise
 
-Lokální AI odšumění fotek pro Linux s NVIDIA grafikou. Přetáhneš fotky nebo celé složky, appka je projede modelem a uloží vedle originálů do vlastní složky. Nic se neposílá na internet.
+Lokální AI odšumění fotek pro Linux (a zkušebně Windows) s NVIDIA grafikou. Přetáhneš fotky nebo celé složky, appka je projede modelem a uloží vedle originálů do vlastní složky. Nic se neposílá na internet.
 
 [English](README.md) · **Čeština**
 
@@ -78,6 +78,19 @@ cd denoise
 
 `install.sh` stáhne model SCUNet (72 MB) do `models/` a přidá Denoise do nabídky aplikací a na plochu.
 
+### Windows (zkušebně, zatím nevyzkoušené)
+
+Potřebuješ Windows 10/11, NVIDIA grafiku s aktuálním ovladačem (CUDA 13), [Git](https://git-scm.com/download/win) a [uv](https://docs.astral.sh/uv/getting-started/installation/):
+
+```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://astral.sh/uv/install.ps1 | iex"
+git clone https://github.com/<uživatel>/denoise.git
+cd denoise
+powershell -ExecutionPolicy Bypass -File install.ps1
+```
+
+`install.ps1` stáhne model a dá na plochu zástupce Denoise. Ten spustí `Denoise.bat`, který otevře appku v prohlížeči; zavřením jeho okna konzole appku vypneš. Na Windows se torch bere z indexu PyTorch s CUDA a `torch.compile` používá [triton-windows](https://github.com/woct0rdho/triton-windows). Když kompilace selže, appka jede dál bez ní, asi o 40 % pomaleji.
+
 ## Spuštění
 
 - **Z nabídky / plochy**: ikona Denoise.
@@ -147,6 +160,7 @@ Stažením přijímáš podmínky [CC BY-NC 4.0](https://creativecommons.org/lic
 | `index.html` | Celé uživatelské rozhraní, bez závislostí. |
 | `window.py`, `denoise-app.sh` | Nativní okno a spouštěč z plochy. |
 | `install.sh` | Stažení modelu a ikona. |
+| `install.ps1`, `Denoise.bat` | Totéž pro Windows. |
 | `test_denoise.py` | Samotest bez GPU: `uv run test_denoise.py`. |
 | `tools/` | Měření (rychlost podle síly, porovnání modelů, dlaždice, šum) a `screenshots.py`, který nafotí obrázky do `docs/`. |
 
@@ -156,7 +170,7 @@ Stažením přijímáš podmínky [CC BY-NC 4.0](https://creativecommons.org/lic
 
 - Jen NVIDIA (CUDA). Na CPU by jedna fotka trvala minuty.
 - RAW se vyvolá jednoduše (vyvážení bílé z fotoaparátu, bez automatického zesvětlení), takže výsledek bývá tmavší. Do 16bit TIFF se nezapisuje EXIF.
-- Spouštěč a okno jsou pro Linux. Samotné `uv run gui.py` by mělo jít i jinde, ale není to vyzkoušené.
+- Podpora Windows je nová a nevyzkoušená; macOS podporovaný není (nemá CUDA).
 
 ## Licence
 

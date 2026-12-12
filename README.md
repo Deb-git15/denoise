@@ -2,7 +2,7 @@
 
 **English** · [Čeština](README.cs.md)
 
-Local AI photo denoising for Linux with an NVIDIA GPU. Drop in photos or whole folders, the app runs them through a model and saves the results next to the originals in their own folder. Nothing is sent to the internet.
+Local AI photo denoising for Linux (and, experimentally, Windows) with an NVIDIA GPU. Drop in photos or whole folders, the app runs them through a model and saves the results next to the originals in their own folder. Nothing is sent to the internet.
 
 The interface is in English, French, Czech, Russian and Ukrainian. The app asks for the language on first start; you can change it later in the settings.
 
@@ -78,6 +78,19 @@ cd denoise
 
 `install.sh` downloads the SCUNet model (72 MB) into `models/` and adds Denoise to the application menu and the desktop.
 
+### Windows (experimental, not tested yet)
+
+You need Windows 10/11, an NVIDIA GPU with a current driver (CUDA 13), [Git](https://git-scm.com/download/win) and [uv](https://docs.astral.sh/uv/getting-started/installation/):
+
+```powershell
+powershell -ExecutionPolicy Bypass -c "irm https://astral.sh/uv/install.ps1 | iex"
+git clone https://github.com/<user>/denoise.git
+cd denoise
+powershell -ExecutionPolicy Bypass -File install.ps1
+```
+
+`install.ps1` downloads the model and puts a Denoise shortcut on the desktop. The shortcut runs `Denoise.bat`, which opens the app in your browser; closing its console window stops the app. On Windows torch comes from the PyTorch CUDA index and `torch.compile` uses [triton-windows](https://github.com/woct0rdho/triton-windows). If compiling fails, the app keeps working without it, about 40 % slower.
+
 ## Running
 
 - **From the menu / desktop**: the Denoise icon.
@@ -148,6 +161,7 @@ By downloading you accept the [CC BY-NC 4.0](https://creativecommons.org/license
 | `index.html` | The whole user interface including translations, no dependencies. |
 | `window.py`, `denoise-app.sh` | Native window and desktop launcher. |
 | `install.sh` | Model download and icon. |
+| `install.ps1`, `Denoise.bat` | The same for Windows. |
 | `test_denoise.py` | Self-test without a GPU: `uv run test_denoise.py`. |
 | `tools/` | Measurements (speed by strength, model comparison, tiles, noise; output in Czech) and `screenshots.py`, which renders the images in `docs/`. |
 
@@ -156,7 +170,7 @@ By downloading you accept the [CC BY-NC 4.0](https://creativecommons.org/license
 - The first time, the model is compiled (`torch.compile`) for each tile size and precision, which takes 2–10 minutes. After that it is cached in `~/.cache/denoise/inductor` and start-up takes only ~15 s. To disable: `DENOISE_COMPILE=0`, processing is then about 40 % slower.
 - NVIDIA (CUDA) only. On a CPU one photo would take minutes.
 - RAW is developed simply (camera white balance, no auto brightening), so the result tends to be darker. No EXIF is written into the 16-bit TIFF.
-- The launcher and window are for Linux. Plain `uv run gui.py` should work elsewhere too, but it is untested.
+- Windows support is new and untested; macOS is not supported (no CUDA).
 
 ## Licence
 
