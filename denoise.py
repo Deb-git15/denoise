@@ -9,6 +9,7 @@ import argparse, contextlib, copy, os, sys
 from pathlib import Path
 # compiled GPU kernels are cached here: the first compile of a tile size takes minutes, later starts ~10 s (/tmp is RAM on CachyOS)
 os.environ.setdefault("TORCHINDUCTOR_CACHE_DIR", str(Path.home() / ".cache" / "denoise" / "inductor"))
+os.environ.setdefault("TRITON_DEFAULT_FP_FUSION", "1")  # what Triton 3.9 does now and our timings used; silences its warning
 import numpy as np, torch, rawpy, tifffile
 from PIL import Image, ImageOps
 from spandrel import ModelLoader
@@ -192,16 +193,18 @@ def load(f):
     if ext in TIF:  # Pillow can't read 16-bit RGB TIFF
         return _norm(tifffile.imread(f)), {}
     if ext in IMG:
-        im = ImageOps.exif_transpose(Image.open(f))  # camera JPGs store portrait as a rotate tag; bake it in, tag is dropped
-        meta = {k: im.info[k] for k in ("exif", "icc_profile") if im.info.get(k)}
-        return np.asarray(im.convert("RGB"), dtype=np.float32) / 255, meta
+        with Image.open(f) as src:  # closed right away: Windows can't delete the GUI's temp upload while it's open
+            im = ImageOps.exif_transpose(src)  # camera JPGs store portrait as a rotate tag; bake it in, tag is dropped
+            meta = {k: im.info[k] for k in ("exif", "icc_profile") if im.info.get(k)}
+            return np.asarray(im.convert("RGB"), dtype=np.float32) / 255, meta
     raise ValueError(f"unsupported file type: {ext}")
 
 def subdir(out, rel):
     """Mirror the source folders under out, each with _denoise: 'Výlet/den1' -> out/Výlet_denoise/den1_denoise.
     rel comes from the page: no absolute paths, no '..' (must stay inside out)."""
     parts = [p for p in str(rel).replace("\\", "/").split("/") if p not in ("", ".")]
-    if ".." in parts: raise ValueError(f"invalid path: {rel}")
+    if ".." in parts or (os.name == "nt" and any(":" in p for p in parts)):  # 'C:x' would jump to another drive on Windows
+        raise ValueError(f"invalid path: {rel}")
     return Path(out).joinpath(*(p + "_denoise" for p in parts))
 
 def free_name(out, stem, suffix):

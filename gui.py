@@ -8,7 +8,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
 
-os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")  # less fragmentation: big tiles fit more reliably
+if sys.platform != "win32":  # Windows has no expandable segments (torch only warns)
+    os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")  # less fragmentation: big tiles fit more reliably
 import numpy as np, torch
 from PIL import Image
 
@@ -119,7 +120,7 @@ class H(BaseHTTPRequestHandler):
         if (PREV / f"{uid}_b.jpg").is_file(): return self.send(200, {"ok": True})
         if data is None: return self.send(404, {"ok": False})
         name = Path(q.get("name", ["x.jpg"])[0]).name or "x.jpg"
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             src = Path(td) / name
             src.write_bytes(data)
             before = denoise.load(src)[0]
@@ -158,7 +159,7 @@ class H(BaseHTTPRequestHandler):
             t0 = time.perf_counter()
             with gpu():
                 m = get_model(q.get("model", [model_name])[0] or model_name)
-            with tempfile.TemporaryDirectory() as td:
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
                 src = Path(td) / name
                 src.write_bytes(data)
                 dst, before, after = denoise.process(m, src, out, mix, quality, prec, tile, gpu(), tta)
@@ -174,6 +175,8 @@ class H(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     if not NAMES: raise SystemExit("no model weights in models/ (run ./install.sh)")
     srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)  # loopback only; bind before loading the model so a busy port fails fast
+    for d in cache.glob("previews-*"):  # left by a killed run (closing the console on Windows skips atexit); safe: we own the port
+        if d != PREV: shutil.rmtree(d, True)
     threading.Thread(target=warm_up, daemon=True).start()  # the window opens meanwhile; the first photo waits for the lock
     print(f"http://127.0.0.1:{PORT}", flush=True)
     if "--no-browser" not in sys.argv:

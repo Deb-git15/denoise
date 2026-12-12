@@ -91,6 +91,12 @@ powershell -ExecutionPolicy Bypass -File install.ps1
 
 `install.ps1` stáhne model a dá na plochu zástupce Denoise. Ten spustí `Denoise.bat`, který otevře appku v prohlížeči; zavřením jeho okna konzole appku vypneš. Na Windows se torch bere z indexu PyTorch s CUDA a `torch.compile` používá [triton-windows](https://github.com/woct0rdho/triton-windows). Když kompilace selže, appka jede dál bez ní, asi o 40 % pomaleji.
 
+Pro příkazovou řádku na Windows použij stejné volby jako `Denoise.bat`, jinak uv nainstaluje torch jen pro procesor:
+
+```powershell
+uv run --python 3.12 --index https://download.pytorch.org/whl/cu132 --with "triton-windows>=3.9,<3.10" denoise.py C:\Fotky\vecer -o C:\Fotky\vecer-dn
+```
+
 ## Spuštění
 
 - **Z nabídky / plochy**: ikona Denoise.

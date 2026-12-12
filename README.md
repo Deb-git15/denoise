@@ -91,6 +91,12 @@ powershell -ExecutionPolicy Bypass -File install.ps1
 
 `install.ps1` downloads the model and puts a Denoise shortcut on the desktop. The shortcut runs `Denoise.bat`, which opens the app in your browser; closing its console window stops the app. On Windows torch comes from the PyTorch CUDA index and `torch.compile` uses [triton-windows](https://github.com/woct0rdho/triton-windows). If compiling fails, the app keeps working without it, about 40 % slower.
 
+For the command line on Windows, use the same options as `Denoise.bat`, otherwise uv installs the CPU-only torch:
+
+```powershell
+uv run --python 3.12 --index https://download.pytorch.org/whl/cu132 --with "triton-windows>=3.9,<3.10" denoise.py C:\Photos\evening -o C:\Photos\evening-dn
+```
+
 ## Running
 
 - **From the menu / desktop**: the Denoise icon.
