@@ -1,0 +1,184 @@
+# /// script
+# requires-python = ">=3.10,<3.14"
+# dependencies = ["torch", "spandrel", "rawpy", "pillow", "numpy", "tifffile", "nagi-denoise @ git+https://github.com/uniuyuni/nagi_denoise@4f958276ca2c43ba95f87b4b702069f16341f570"]
+# ///
+"""Local GUI for denoise.py. Run: uv run gui.py   (opens http://127.0.0.1:8765)"""
+import atexit, contextlib, json, os, shutil, signal, sys, tempfile, threading, time, webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse, parse_qs
+
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")  # less fragmentation: big tiles fit more reliably
+import numpy as np, torch
+from PIL import Image
+
+import denoise
+
+HERE = Path(__file__).parent
+PORT = 8765
+HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
+DEFAULT_OUT = str(Path.home() / "Pictures" / "denoised")
+lock = threading.Lock()  # one image on the GPU at a time; reading/saving JPGs runs outside it (the page sends 2 photos at once)
+model, model_name = None, None
+NAMES = denoise.choices()
+PRESETS = denoise.presets()
+
+# English fallback; index.html has the translations. Shown in the model picker; unknown files still appear, just without a note
+NOTES = {
+    denoise.BLEND: ("SCUNet + Nagi", "Both models averaged (70 % SCUNet, 30 % Nagi). Measured best: cleaner than Nagi, more natural texture than SCUNet alone. Nagi is licensed for personal use only (CC BY-NC 4.0)."),
+    "scunet_color_real_psnr.pth": ("SCUNet", "Reliable base. Clean, balanced result, does not invent detail. Fastest."),
+    "nagi_v2_l_ft2_final.pt": ("Nagi Denoise V2-L", "Trained on real camera noise. Keeps more detail in textures, weaker than SCUNet on heavy noise. Cleans colours on the CPU afterwards. Licensed for personal use only (CC BY-NC 4.0)."),
+}
+PRESET_TEXT = {  # (title, note); times come from the page's measured table
+    "fast": ("Fast", "SCUNet only."),
+    "balanced": ("Balanced", "SCUNet + Nagi. Best balance of quality and time."),
+    "best": ("Best quality", "Adds 4 flipped copies and averages them. About 4× slower, only a small improvement."),
+}
+
+DONE = {}  # preview id -> output file, so /api/full needs no path from the page
+# previews on disk (not /tmp: tmpfs = RAM on CachyOS), removed on exit
+cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "denoise"
+cache.mkdir(parents=True, exist_ok=True)
+PREV = Path(tempfile.mkdtemp(prefix="previews-", dir=cache))
+atexit.register(shutil.rmtree, PREV, True)
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # the launcher stops us with SIGTERM; run atexit cleanup
+
+def save_preview(rgb, dst, maxside=None):
+    im = Image.fromarray((np.clip(rgb, 0, 1) * 255 + .5).astype(np.uint8))
+    if maxside: im.thumbnail((maxside, maxside))
+    tmp = dst.with_suffix(".part")
+    im.save(tmp, "JPEG", quality=90)
+    tmp.replace(dst)  # atomic: the page never reads a half-written file
+
+def get_model(name):
+    """Load weights lazily; keep only one on the GPU."""
+    global model, model_name
+    if name != model_name:
+        if name not in NAMES: raise ValueError(f"unknown model: {name}")
+        model = None; torch.cuda.empty_cache()
+        model = denoise.load_model(denoise.MODELS / name)
+        model_name = name
+    return model
+
+def warm_up():
+    """Compile the default preset's models for the default tile now, not on the first photo (cached: ~15 s, first time ever minutes)."""
+    name = PRESETS.get("balanced", PRESETS["fast"])[0]
+    t = time.perf_counter()
+    with lock:
+        try:
+            denoise.run(get_model(name), np.full((denoise.TILE + 128,) * 2 + (3,), .5, np.float32), 1.0, True)
+        except Exception as e:  # never fatal: the first photo just pays for it
+            print("model warm-up failed:", e, file=sys.stderr, flush=True)
+        torch.cuda.empty_cache()
+    print(f"model ready in {time.perf_counter() - t:.0f} s", flush=True)
+
+class H(BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+
+    def send(self, code, body, ctype="application/json"):
+        if isinstance(body, (dict, list)): body = json.dumps(body).encode()
+        elif isinstance(body, str): body = body.encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers(); self.wfile.write(body)
+
+    def trusted(self):
+        """Only our own page: blocks other websites (CSRF) and DNS rebinding from driving the GPU / writing files."""
+        origin = self.headers.get("Origin")
+        ok = self.headers.get("Host") in HOSTS and (origin is None or origin.removeprefix("http://") in HOSTS)
+        if not ok: self.send(403, {"error": "forbidden"})
+        return ok
+
+    def body(self):
+        return self.rfile.read(int(self.headers.get("Content-Length") or 0))
+
+    def do_GET(self):
+        if not self.trusted(): return
+        path = urlparse(self.path).path
+        if path == "/":
+            self.send(200, (HERE / "index.html").read_text(), "text/html; charset=utf-8")
+        elif path == "/api/config":
+            self.send(200, {"out": DEFAULT_OUT, "tile": denoise.TILE, "vram": round(torch.cuda.get_device_properties(0).total_memory / 2**30, 1),
+                            "models": [{"file": n, "title": NOTES.get(n, (Path(n).stem, ""))[0], "note": NOTES.get(n, ("", ""))[1]} for n in NAMES],
+                            "presets": [{"id": k, "model": m, "tta": t, "title": PRESET_TEXT[k][0], "note": PRESET_TEXT[k][1]} for k, (m, t) in PRESETS.items()]})
+        elif path == "/api/full":
+            self.full(None)
+        elif path.startswith("/p/"):
+            f = PREV / Path(path[3:]).name  # basename only: no path traversal
+            if f.is_file(): self.send(200, f.read_bytes(), "image/jpeg")
+            else: self.send(404, {"error": "not found"})
+        else:
+            self.send(404, {"error": "not found"})
+
+    def full(self, data):
+        """Full-res before/after for fullscreen zoom. POST body = the original file (the page still holds it)."""
+        q = parse_qs(urlparse(self.path).query)
+        uid = q.get("id", [""])[0]
+        if uid not in DONE: return self.send(404, {"error": "unknown id"})
+        if (PREV / f"{uid}_b.jpg").is_file(): return self.send(200, {"ok": True})
+        if data is None: return self.send(404, {"ok": False})
+        name = Path(q.get("name", ["x.jpg"])[0]).name or "x.jpg"
+        with tempfile.TemporaryDirectory() as td:
+            src = Path(td) / name
+            src.write_bytes(data)
+            before = denoise.load(src)[0]
+        save_preview(denoise.load(DONE[uid])[0], PREV / f"{uid}_a.jpg")
+        save_preview(before, PREV / f"{uid}_b.jpg")  # written last: its existence means both are ready
+        self.send(200, {"ok": True})
+
+    def do_POST(self):
+        if not self.trusted(): return
+        data = self.body()  # read the upload first: replying early resets the connection and the page sees only "Failed to fetch"
+        u = urlparse(self.path)
+        q = parse_qs(u.query)
+        try:
+            if u.path == "/api/full": return self.full(data)
+            if u.path != "/api/process": return self.send(404, {"error": "not found"})
+            name = Path(q["name"][0]).name
+            if not name: raise ValueError("missing file name")
+            mix = min(max(float(q.get("mix", ["1"])[0]), 0), 1)
+            quality = min(max(int(q.get("quality", ["95"])[0]), 50), 100)
+            prec = q.get("prec", ["auto"])[0]
+            if prec not in ("auto", "fp16", "fp32"): raise ValueError(f"unknown precision: {prec}")
+            tile = min(max(int(q.get("tile", [denoise.TILE])[0]), 256), 4096)
+            tta = int(q.get("tta", ["1"])[0])
+            if tta not in (1, 2, 4): raise ValueError(f"tta must be 1, 2 or 4: {tta}")
+            out = Path((q.get("out", [""])[0].strip() or DEFAULT_OUT)).expanduser()
+            if not out.is_absolute(): raise ValueError(f"output folder must be an absolute path: {out}")
+            out = denoise.subdir(out, q.get("rel", [""])[0])
+            out.mkdir(parents=True, exist_ok=True)
+            # keep the original stem so the output name matches; temp dir per request
+            waited = []
+            @contextlib.contextmanager
+            def gpu():
+                t = time.perf_counter()
+                with lock:
+                    waited.append(time.perf_counter() - t); yield
+            t0 = time.perf_counter()
+            with gpu():
+                m = get_model(q.get("model", [model_name])[0] or model_name)
+            with tempfile.TemporaryDirectory() as td:
+                src = Path(td) / name
+                src.write_bytes(data)
+                dst, before, after = denoise.process(m, src, out, mix, quality, prec, tile, gpu(), tta)
+            if lock.acquire(blocking=False):  # GPU idle: hand the cached VRAM back so games/other apps can use it
+                torch.cuda.empty_cache(); lock.release()
+            uid = os.urandom(6).hex(); DONE[uid] = dst
+            for tag, a in (("b", before), ("a", after)):  # full-res only on demand (/api/full): 400 photos would fill the disk
+                save_preview(a, PREV / f"{uid}_{tag}s.jpg", 1400)
+            self.send(200, {"out": str(dst), "id": uid, "secs": round(time.perf_counter() - t0 - sum(waited), 2)})  # work only, not queueing
+        except Exception as e:
+            self.send(400, {"error": str(e)})
+
+if __name__ == "__main__":
+    if not NAMES: raise SystemExit("no model weights in models/ (run ./install.sh)")
+    srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)  # loopback only; bind before loading the model so a busy port fails fast
+    threading.Thread(target=warm_up, daemon=True).start()  # the window opens meanwhile; the first photo waits for the lock
+    print(f"http://127.0.0.1:{PORT}", flush=True)
+    if "--no-browser" not in sys.argv:
+        threading.Timer(0.5, lambda: webbrowser.open(f"http://127.0.0.1:{PORT}")).start()
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass

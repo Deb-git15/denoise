@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Denoise</title>
+<script>document.documentElement.dataset.theme=localStorage.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')</script>
+<style>
+:root{
+  --bg:#F7F6F3; --card:#FFFFFF; --line:#EAEAEA; --ink:#111111; --body:#2F3437; --mute:#787774;
+  --blue:#1F6C9F; --green:#346538; --red:#9F2F2D; --yellow:#956400;
+  --sans:'SF Pro Display','Geist Sans','Helvetica Neue','Switzer',system-ui,sans-serif;
+  --mono:'Geist Mono','SF Mono','JetBrains Mono',ui-monospace,monospace;
+  --ease:cubic-bezier(0.16,1,0.3,1);
+  --hover:#FBFBFA; --field:#FBFBFA; --ovl:rgba(255,255,255,.92); color-scheme:light; --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23111111' stroke-width='1.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+}
+:root[data-theme=dark]{
+  --bg:#191919; --card:#212121; --line:#323232; --ink:#EDEDEB; --body:#C9C9C6; --mute:#8C8B87;
+  --blue:#7FB8DC; --green:#8FC796; --red:#E39A98; --yellow:#D9B25F;
+  --hover:#272727; --field:#1B1B1B; --ovl:rgba(33,33,33,.92); color-scheme:dark; --chev:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23EDEDEB' stroke-width='1.5'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--body);font:15px/1.6 var(--sans);-webkit-font-smoothing:antialiased;min-height:100vh}
+main{max-width:1100px;margin:0 auto;padding:32px 24px 96px;position:relative}
+.reveal{opacity:0;transform:translateY(12px);animation:in .6s var(--ease) forwards;animation-delay:calc(var(--i,0)*80ms)}
+@keyframes in{to{opacity:1;transform:none}}
+button{font:500 13px var(--sans);color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:6px 12px;cursor:pointer;transition:background .2s,transform .1s}
+button:hover{background:var(--hover)}button:active{transform:scale(.98)}
+button.solid{background:var(--ink);color:var(--card);border-color:var(--ink)}button.solid:hover{background:var(--body)}
+button:disabled{opacity:.4;cursor:default;pointer-events:none}
+
+header{display:flex;align-items:center;justify-content:space-between;height:32px;margin-bottom:24px}
+header b{font:500 15px var(--sans);color:var(--ink)}
+#theme{width:32px;height:32px;padding:0;display:grid;place-items:center}
+#theme svg{width:16px;height:16px;fill:none;stroke:var(--ink);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+#theme .sun{display:none}:root[data-theme=dark] #theme .sun{display:block}:root[data-theme=dark] #theme .moon{display:none}
+/* top preview */
+#top{display:none;margin-bottom:16px}
+#top.on{display:block}
+.thead{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:0 0 12px}
+.name{font:13px var(--mono);color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:40%}
+.path{margin-left:auto;font:12px var(--mono);color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:45%}
+.tag{font:12px var(--mono);color:var(--mute);white-space:nowrap}
+.tag.raw{color:var(--yellow)}
+/* status: a dot + word, coloured only by meaning */
+.tag.st{display:inline-flex;align-items:center;gap:8px;min-width:112px;font:13px var(--sans);color:var(--blue)}
+.tag.st::before{content:"";width:6px;height:6px;border-radius:3px;background:currentColor}
+.tag.ok{color:var(--green)}.tag.err{color:var(--red)}.tag.wait{color:var(--mute)}
+.cmp{position:relative;border:1px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card);line-height:0;user-select:none;max-height:calc(100vh - 120px)}
+.cmp img{width:100%;display:block;max-height:calc(100vh - 120px);object-fit:contain;background:var(--card)}
+.cmp .top{position:absolute;inset:0;clip-path:inset(0 50% 0 0)}
+.cmp .bar{position:absolute;top:0;bottom:0;left:50%;width:1px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.15);pointer-events:none}
+.cmp input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0;z-index:1}
+.cmp .lbl{position:absolute;bottom:12px;font:12px var(--sans);background:var(--ovl);color:var(--ink);padding:2px 8px;border-radius:4px;line-height:1.6}
+.lbl.l{left:12px}.lbl.r{right:12px}
+.exp{position:absolute;top:12px;right:12px;z-index:2;width:32px;height:32px;padding:0;display:grid;place-items:center;background:var(--ovl)}
+.exp svg{width:16px;height:16px;fill:none;stroke:var(--ink);stroke-width:1.5;stroke-linecap:square}
+
+/* drop + settings */
+.drop{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:40px;text-align:center;cursor:pointer;transition:background .2s,box-shadow .2s}
+.drop.small{padding:20px 40px}
+.drop:hover,.drop.over{background:var(--hover);box-shadow:0 2px 8px rgba(0,0,0,.04)}
+.drop.over{border-style:dashed}
+.drop svg{width:24px;height:24px;fill:var(--ink)}
+.drop.small svg{display:none}
+.drop p{margin-top:8px;color:var(--ink)}
+.drop small{color:var(--mute)}
+.drop .btns{margin-top:16px;display:flex;gap:8px;justify-content:center}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+@media(max-width:700px){.row{grid-template-columns:1fr}}
+.panel{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:24px}
+label{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+label b{font:500 13px var(--mono);color:var(--ink);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;margin-top:16px;accent-color:var(--ink)}
+input[type=text],select{width:100%;margin-top:8px;border:1px solid var(--line);border-radius:6px;padding:8px 12px;font:13px var(--mono);color:var(--ink);background:var(--field)}
+select{font:14px/1.5 var(--sans);appearance:none;-webkit-appearance:none;padding-right:40px;background:var(--field) var(--chev) no-repeat right 12px center/16px;cursor:pointer}  /* same look as the model picker */
+input[type=text]:focus{outline:1px solid var(--ink)}
+.hint{margin-top:8px;font-size:13px;color:var(--mute)}
+kbd{font:12px var(--mono);border:1px solid var(--line);border-radius:4px;background:var(--bg);padding:1px 6px}
+
+/* model picker */
+.pick{width:100%;margin-top:8px;display:flex;align-items:center;justify-content:space-between;text-align:left;padding:8px 12px;background:var(--field);font:14px/1.5 var(--sans)}
+.pick svg{width:16px;height:16px;fill:none;stroke:var(--ink);stroke-width:1.5;transition:transform .2s}
+.pick[aria-expanded=true] svg{transform:rotate(180deg)}
+.mlist{margin-top:8px;display:grid;gap:8px}
+.mlist[hidden]{display:none}
+.mopt{display:block;width:100%;text-align:left;padding:12px 16px;border-radius:8px;font:inherit;color:var(--body)}
+.mopt b{display:block;font:500 14px var(--sans);color:var(--ink)}
+.mopt span{display:block;margin-top:4px;font-size:13px;line-height:1.5;color:var(--mute)}
+.mopt small{display:block;margin-top:8px;font:11px var(--mono);color:var(--mute)}
+.mopt.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+/* list */
+.sum{margin-top:40px;display:flex;align-items:center;gap:12px;font:13px var(--sans);color:var(--mute);flex-wrap:wrap;font-variant-numeric:tabular-nums}
+.sum b{color:var(--ink);font-weight:500}.sum .sp{flex:1}
+.prog{height:2px;background:var(--line);margin-top:12px;border-radius:1px;overflow:hidden}.prog i{display:block;height:100%;width:100%;transform-origin:0;transform:scaleX(0);background:var(--mute);transition:transform .3s var(--ease)}
+.list{margin-top:8px}
+.item{display:flex;align-items:center;gap:16px;border-bottom:1px solid var(--line);padding:0 8px;height:44px}
+.item .name{max-width:none;flex:1}
+.item.done{cursor:pointer}.item.done:hover{background:var(--hover)}
+.item.active{background:var(--card);box-shadow:inset 2px 0 0 var(--ink)}
+.item .t{font:12px var(--mono);color:var(--mute);min-width:48px;text-align:right;font-variant-numeric:tabular-nums}
+.empty{color:var(--mute);font-size:14px;padding:16px 0}
+
+/* fullscreen viewer */
+#view{position:fixed;inset:0;z-index:10;background:#161616;display:none;touch-action:none;overflow:hidden;user-select:none;-webkit-user-select:none}
+#view *{user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
+#view.on{display:block}
+#view .layer{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+#view img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;pointer-events:none}
+#view.px img{image-rendering:pixelated}
+#view .stage{position:absolute;inset:0;cursor:grab}
+#view .stage.drag{cursor:grabbing}
+#view .split{position:absolute;top:0;bottom:0;width:32px;margin-left:-16px;cursor:ew-resize;z-index:2}
+#view .split::before{content:"";position:absolute;left:15px;top:0;bottom:0;width:1px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.3)}
+#view .split i{position:absolute;left:4px;top:50%;margin-top:-12px;width:24px;height:24px;border-radius:6px;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.3)}
+#view .bar2{position:absolute;top:0;left:0;right:0;padding:12px 16px;background:rgba(22,22,22,.72);display:flex;gap:8px;align-items:center;z-index:3}
+#view button{color:#fff;background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.18)}
+#view button:hover{background:rgba(255,255,255,.18)}
+#view .zl{font:12px var(--mono);color:rgba(255,255,255,.7);margin-left:8px}
+#view .sp{flex:1}
+#view .vl{position:absolute;bottom:16px;font:12px var(--sans);background:rgba(255,255,255,.9);color:#111;padding:2px 8px;border-radius:4px;z-index:3;pointer-events:none}
+#view kbd{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.2);color:#fff}
+</style>
+</head>
+<body>
+<main>
+  <header><b>Denoise</b><button id="theme" data-tt="theme"><svg class="moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg><svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></svg></button></header>
+  <div class="panel reveal" id="langPick" style="margin-bottom:16px" hidden><label>Choose language</label><div class="mlist" id="langList"></div></div>
+  <section id="top"></section>
+
+  <div class="drop reveal" id="drop">
+    <svg viewBox="0 0 256 256"><path d="M240 136v64a16 16 0 0 1-16 16H32a16 16 0 0 1-16-16v-64a16 16 0 0 1 16-16h48a8 8 0 0 1 0 16H32v64h192v-64h-48a8 8 0 0 1 0-16h48a16 16 0 0 1 16 16ZM85.66 77.66 120 43.31V128a8 8 0 0 0 16 0V43.31l34.34 34.35a8 8 0 0 0 11.32-11.32l-48-48a8 8 0 0 0-11.32 0l-48 48a8 8 0 0 0 11.32 11.32Z"/></svg>
+    <p data-t="dropP"></p>
+    <small data-t="dropSmall"></small>
+    <div class="btns"><button id="pickFiles" data-t="pickFiles"></button><button id="pickDir" data-t="pickDir"></button></div>
+  </div>
+  <div class="sum" id="sum" hidden><span id="sumt"></span><span class="sp"></span><button id="clear" data-t="clear" data-tt="clearTitle"></button><button id="stop" data-t="stop"></button><button id="run" class="solid" data-t="run"></button></div>
+  <div class="prog" id="progw" hidden><i id="prog"></i></div>
+  <input id="file" type="file" multiple hidden accept=".jpg,.jpeg,.png,.tif,.tiff,.arw,.dng,.nef,.cr2,.cr3">
+  <!-- accept=inode/directory only tells window.py to open a folder dialog; browsers ignore it for webkitdirectory -->
+  <input id="dir" type="file" webkitdirectory multiple hidden accept="inode/directory">
+
+  <div class="row">
+    <div class="panel">
+      <label for="preset" data-t="preset"></label>
+      <select id="preset"></select>
+      <p class="hint" id="presetNote"></p>
+      <label style="margin-top:24px"><span data-t="strength"></span><b id="mixv">100 %</b></label>
+      <input type="range" id="mix" min="0" max="100" value="100">
+      <p class="hint" data-t="strengthHint"></p>
+      <label style="margin-top:24px" for="tile" data-t="tile"></label>
+      <select id="tile">
+        <option value="512">512 px</option><option value="768">768 px</option><option value="1024">1024 px</option>
+        <option value="1536">1536 px</option><option value="1792">1792 px</option><option value="2048">2048 px</option>
+      </select>
+      <p class="hint" id="tileEst"></p>
+    </div>
+    <div class="panel">
+      <label data-t="out"></label>
+      <input type="text" id="out" spellcheck="false">
+      <label style="margin-top:24px" data-t="model"></label>
+      <button id="modelBtn" class="pick" aria-expanded="false"><span id="modelName" data-t="loading"></span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button>
+      <p class="hint" id="modelNote"></p>
+      <div id="modelList" class="mlist" hidden></div>
+      <label style="margin-top:24px" for="prec" data-t="prec"></label>
+      <select id="prec">
+        <option value="auto" data-t="precAuto"></option>
+        <option value="fp16" data-t="precFp16"></option>
+        <option value="fp32" data-t="precFp32"></option>
+      </select>
+      <label style="margin-top:24px" for="lang" data-t="lang"></label>
+      <select id="lang"></select>
+    </div>
+  </div>
+
+  <div class="list" id="list"><p class="empty" data-t="empty"></p></div>
+</main>
+
+<div id="view">
+  <div class="stage" id="stage"></div>
+  <div class="layer" id="lbefore"></div>
+  <div class="split" id="split"><i></i></div>
+  <span class="vl" style="left:16px" data-t="before"></span><span class="vl" style="right:16px" data-t="after"></span>
+  <div class="bar2">
+    <button id="vfit" data-t="fit"></button><button id="v100">100 %</button><span class="zl" id="zl"></span>
+    <span class="sp"></span>
+    <span class="zl"><kbd data-t="wheel"></kbd> <span data-t="zoom"></span> &nbsp; <kbd data-t="drag"></kbd> <span data-t="pan"></span> &nbsp; <kbd>Esc</kbd> <span data-t="close"></span></span>
+    <button id="vx" data-t="closeBtn"></button>
+  </div>
+</div>
+
+<script>
+const $=s=>document.querySelector(s), RAWRE=/\.(arw|dng|nef|cr2|cr3)$/i, OKRE=/\.(jpe?g|png|tiff?|arw|dng|nef|cr2|cr3)$/i;
+$('#theme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;localStorage.theme=t};
+const drop=$('#drop'), list=$('#list'), mix=$('#mix');
+let models=[], model='', vram=10, presets=[], tta=1;
+/* ---- languages: first start asks in English, choice kept in localStorage.lang ---- */
+const LANGS={en:'English',fr:'Français',cs:'Čeština',ru:'Русский',uk:'Українська'};
+const L={
+en:{dropP:'Drop photos or whole folders here',dropSmall:'JPG, PNG, TIFF, ARW, DNG. Folders are scanned including subfolders. You can drop them anywhere in the window.',
+ pickFiles:'Choose files',pickDir:'Choose folder',clear:'Clear queue',clearTitle:'Removes photos from the list, files on disk stay',stop:'Stop',run:'Start',
+ preset:'Mode',strength:'Denoise strength',strengthHint:'Below 100 % some of the original grain comes back so the photo does not look plastic. Processing time does not depend on it.',
+ tile:'Tile size',rec:'recommended',out:'Output folder',model:'Model',loading:'Loading…',prec:'Precision',
+ precAuto:'Automatic: JPG fp16, RAW and TIFF fp32',precFp16:'Always fp16 (faster)',precFp32:'Always fp32 (more precise, SCUNet about 1.7× slower)',
+ lang:'Language',empty:'Nothing to process yet',before:'Original',after:'Denoised',fit:'Fit',wheel:'wheel',zoom:'zoom',drag:'drag',pan:'pan',close:'close',closeBtn:'Close',
+ theme:'Dark mode',custom:'Custom (model and precision below)',customNote:'No averaging, model and precision as you choose.',noModel:'No model',noNote:'No note.',
+ estNone:'No estimate measured for this model.',est1024:' with 1024 px tiles, larger does not fit in fp32',
+ estNoFit:v=>`does not fit in ${v} GB VRAM, the app will shrink the tile`,tight:' (tight: with other apps on the GPU the app may shrink the tile)',
+ estLine:(s,t,g,v)=>`~${s} s per 24 MP, 400 photos ~${t}, VRAM ${g} of ${v} GB`,
+ done:(d,t)=>`<b>${d}</b> / ${t} done`,errs:e=>` · <b>${e}</b> errors`,left:x=>` · about <b>${x}</b> left`,finishing:' · finishing photos in progress',waiting:q=>` · ${q} waiting to start`,finished:' · queue finished',
+ stWait:'Waiting',stProc:'Processing',stDone:'Done',stErr:'Error',noResp:'server did not respond',fullTitle:'Full screen',viewFail:'Could not open the preview: ',loadFail:'Could not load the preview.',
+ dec:'.',u:['h','min','s'],
+ presets:{fast:['Fast','SCUNet only.'],balanced:['Balanced','SCUNet + Nagi. Best balance of quality and time.'],best:['Best quality','Adds 4 flipped copies and averages them. About 4× slower, only a small improvement.']},
+ models:{blend:['SCUNet + Nagi','Both models averaged (70 % SCUNet, 30 % Nagi). Measured best: cleaner than Nagi, more natural texture than SCUNet alone. Nagi is licensed for personal use only (CC BY-NC 4.0).'],
+  scunet:['SCUNet','Reliable base. Clean, balanced result, does not invent detail. Fastest.'],
+  nagi:['Nagi Denoise V2-L','Trained on real camera noise. Keeps more detail in textures, weaker than SCUNet on heavy noise. Cleans colours on the CPU afterwards. Licensed for personal use only (CC BY-NC 4.0).']}},
+fr:{dropP:'Déposez ici des photos ou des dossiers entiers',dropSmall:'JPG, PNG, TIFF, ARW, DNG. Les dossiers sont parcourus avec leurs sous-dossiers. Vous pouvez les déposer n’importe où dans la fenêtre.',
+ pickFiles:'Choisir des fichiers',pickDir:'Choisir un dossier',clear:'Vider la file',clearTitle:'Retire les photos de la liste, les fichiers sur le disque restent',stop:'Arrêter',run:'Lancer',
+ preset:'Mode',strength:'Force du débruitage',strengthHint:'En dessous de 100 %, une partie du grain d’origine revient pour que la photo ne paraisse pas plastique. Le temps de traitement n’en dépend pas.',
+ tile:'Taille des tuiles',rec:'recommandé',out:'Dossier de sortie',model:'Modèle',loading:'Chargement…',prec:'Précision du calcul',
+ precAuto:'Automatique : JPG fp16, RAW et TIFF fp32',precFp16:'Toujours fp16 (plus rapide)',precFp32:'Toujours fp32 (plus précis, SCUNet environ 1,7× plus lent)',
+ lang:'Langue',empty:'Rien à traiter pour l’instant',before:'Original',after:'Débruité',fit:'Image entière',wheel:'molette',zoom:'zoom',drag:'glisser',pan:'déplacer',close:'fermer',closeBtn:'Fermer',
+ theme:'Mode sombre',custom:'Personnalisé (modèle et précision ci-dessous)',customNote:'Sans moyenne, modèle et précision selon votre choix.',noModel:'Aucun modèle',noNote:'Pas de note.',
+ estNone:'Aucune estimation mesurée pour ce modèle.',est1024:' avec des tuiles de 1024 px, plus grand ne tient pas en fp32',
+ estNoFit:v=>`ne tient pas dans ${v} Go de VRAM, l’application réduira la tuile`,tight:' (juste : avec d’autres applications sur le GPU, l’application peut réduire la tuile)',
+ estLine:(s,t,g,v)=>`~${s} s pour 24 Mpx, 400 photos ~${t}, VRAM ${g} sur ${v} Go`,
+ done:(d,t)=>`<b>${d}</b> / ${t} terminées`,errs:e=>` · <b>${e}</b> erreurs`,left:x=>` · reste environ <b>${x}</b>`,finishing:' · finalisation des photos en cours',waiting:q=>` · ${q} en attente`,finished:' · file terminée',
+ stWait:'En attente',stProc:'En cours',stDone:'Terminé',stErr:'Erreur',noResp:'le serveur n’a pas répondu',fullTitle:'Plein écran',viewFail:'Impossible d’ouvrir l’aperçu : ',loadFail:'Impossible de charger l’aperçu.',
+ dec:',',u:['h','min','s'],
+ presets:{fast:['Rapide','SCUNet seul.'],balanced:['Équilibré','SCUNet + Nagi. Meilleur rapport qualité/temps.'],best:['Qualité maximale','Ajoute 4 copies retournées et en fait la moyenne. Environ 4× plus lent, gain minime.']},
+ models:{blend:['SCUNet + Nagi','Les deux modèles en moyenne (70 % SCUNet, 30 % Nagi). Le meilleur mesuré : plus propre que Nagi, textures plus naturelles que SCUNet seul. Nagi est sous licence pour usage personnel uniquement (CC BY-NC 4.0).'],
+  scunet:['SCUNet','Base fiable. Résultat propre et équilibré, n’invente pas de détails. Le plus rapide.'],
+  nagi:['Nagi Denoise V2-L','Entraîné sur du vrai bruit d’appareil photo. Garde plus de détails dans les textures, plus faible que SCUNet sur un bruit fort. Nettoie ensuite les couleurs sur le processeur. Licence pour usage personnel uniquement (CC BY-NC 4.0).']}},
+cs:{dropP:'Přetáhni sem fotky nebo celé složky',dropSmall:'JPG, PNG, TIFF, ARW, DNG. Složky se projdou včetně podsložek. Pustit je můžeš kamkoli do okna.',
+ pickFiles:'Vybrat soubory',pickDir:'Vybrat složku',clear:'Vymazat frontu',clearTitle:'Odebere fotky ze seznamu, soubory na disku zůstanou',stop:'Zastavit',run:'Spustit',
+ preset:'Režim',strength:'Síla odšumění',strengthHint:'Pod 100 % se část původního zrna vrátí, aby fotka nevypadala plasticky. Čas zpracování na tom nezávisí.',
+ tile:'Velikost dlaždice',rec:'doporučeno',out:'Výstupní složka',model:'Model',loading:'Načítám…',prec:'Přesnost výpočtu',
+ precAuto:'Automaticky: JPG fp16, RAW a TIFF fp32',precFp16:'Vždy fp16 (rychlejší)',precFp32:'Vždy fp32 (přesnější, SCUNet asi 1,7× pomalejší)',
+ lang:'Jazyk',empty:'Zatím nic ke zpracování',before:'Původní',after:'Odšuměno',fit:'Celý obraz',wheel:'kolečko',zoom:'zoom',drag:'tažení',pan:'posun',close:'zavřít',closeBtn:'Zavřít',
+ theme:'Noční režim',custom:'Vlastní (model a přesnost níže)',customNote:'Bez průměrování, model a přesnost podle tvého výběru.',noModel:'Žádný model',noNote:'Bez poznámky.',
+ estNone:'Odhad pro tento model není změřený.',est1024:' s dlaždicí 1024 px, větší se v fp32 nevejde',
+ estNoFit:v=>`nevejde se do ${v} GB VRAM, appka sama zmenší dlaždici`,tight:' (těsně, s jinými aplikacemi na grafice může appka zmenšit dlaždici)',
+ estLine:(s,t,g,v)=>`~${s} s na 24 MP, 400 fotek ~${t}, VRAM ${g} z ${v} GB`,
+ done:(d,t)=>`<b>${d}</b> / ${t} hotovo`,errs:e=>` · <b>${e}</b> chyb`,left:x=>` · zbývá asi <b>${x}</b>`,finishing:' · dokončuji rozpracované',waiting:q=>` · ${q} čeká na spuštění`,finished:' · fronta dokončena',
+ stWait:'Čeká',stProc:'Zpracovává se',stDone:'Hotovo',stErr:'Chyba',noResp:'server neodpověděl',fullTitle:'Na celou obrazovku',viewFail:'Náhled se nepodařilo otevřít: ',loadFail:'Náhled se nepodařilo načíst.',
+ dec:',',u:['h','min','s'],
+ presets:{fast:['Rychlý','Jen SCUNet.'],balanced:['Vyvážený','SCUNet + Nagi. Nejlepší poměr kvality a času.'],best:['Nejvyšší kvalita','Navíc 4× převrácená fotka a průměr. Asi 4× pomalejší, zlepšení je jen malé.']},
+ models:{blend:['SCUNet + Nagi','Oba modely a jejich průměr (70 % SCUNet, 30 % Nagi). Měřeně nejlepší: čistší než Nagi, přirozenější textury než samotný SCUNet. Nagi má licenci jen pro osobní použití (CC BY-NC 4.0).'],
+  scunet:['SCUNet','Spolehlivý základ. Čistý, vyvážený výsledek, nevymýšlí detail. Nejrychlejší.'],
+  nagi:['Nagi Denoise V2-L','Trénovaný na skutečný šum z foťáků. Na strukturách nechá víc detailu, na velkém šumu je slabší než SCUNet. Po výpočtu ještě čistí barvy na procesoru. Licence jen pro osobní použití (CC BY-NC 4.0).']}},
+ru:{dropP:'Перетащите сюда фото или целые папки',dropSmall:'JPG, PNG, TIFF, ARW, DNG. Папки просматриваются вместе с подпапками. Бросать можно в любое место окна.',
+ pickFiles:'Выбрать файлы',pickDir:'Выбрать папку',clear:'Очистить очередь',clearTitle:'Убирает фото из списка, файлы на диске остаются',stop:'Остановить',run:'Запустить',
+ preset:'Режим',strength:'Сила шумоподавления',strengthHint:'Ниже 100 % часть исходного зерна возвращается, чтобы фото не выглядело пластиковым. На время обработки это не влияет.',
+ tile:'Размер плитки',rec:'рекомендуется',out:'Папка для результатов',model:'Модель',loading:'Загрузка…',prec:'Точность вычислений',
+ precAuto:'Автоматически: JPG fp16, RAW и TIFF fp32',precFp16:'Всегда fp16 (быстрее)',precFp32:'Всегда fp32 (точнее, SCUNet примерно в 1,7× медленнее)',
+ lang:'Язык',empty:'Пока нечего обрабатывать',before:'Оригинал',after:'Без шума',fit:'Целиком',wheel:'колесо',zoom:'масштаб',drag:'перетаскивание',pan:'сдвиг',close:'закрыть',closeBtn:'Закрыть',
+ theme:'Тёмная тема',custom:'Свой (модель и точность ниже)',customNote:'Без усреднения, модель и точность по вашему выбору.',noModel:'Нет модели',noNote:'Без описания.',
+ estNone:'Для этой модели оценка не измерена.',est1024:' с плиткой 1024 px, большая в fp32 не помещается',
+ estNoFit:v=>`не помещается в ${v} ГБ видеопамяти, приложение само уменьшит плитку`,tight:' (впритык: с другими приложениями на видеокарте приложение может уменьшить плитку)',
+ estLine:(s,t,g,v)=>`~${s} с на 24 Мп, 400 фото ~${t}, видеопамять ${g} из ${v} ГБ`,
+ done:(d,t)=>`<b>${d}</b> / ${t} готово`,errs:e=>` · ошибок: <b>${e}</b>`,left:x=>` · осталось около <b>${x}</b>`,finishing:' · завершаю начатые',waiting:q=>` · ожидают запуска: ${q}`,finished:' · очередь завершена',
+ stWait:'Ожидает',stProc:'Обработка',stDone:'Готово',stErr:'Ошибка',noResp:'сервер не ответил',fullTitle:'Во весь экран',viewFail:'Не удалось открыть просмотр: ',loadFail:'Не удалось загрузить просмотр.',
+ dec:',',u:['ч','мин','с'],
+ presets:{fast:['Быстрый','Только SCUNet.'],balanced:['Сбалансированный','SCUNet + Nagi. Лучшее соотношение качества и времени.'],best:['Максимальное качество','Дополнительно 4 отражённые копии и их усреднение. Примерно в 4× медленнее, улучшение небольшое.']},
+ models:{blend:['SCUNet + Nagi','Обе модели и их среднее (70 % SCUNet, 30 % Nagi). Лучшая по замерам: чище, чем Nagi, текстуры естественнее, чем у одного SCUNet. Лицензия Nagi только для личного использования (CC BY-NC 4.0).'],
+  scunet:['SCUNet','Надёжная основа. Чистый, сбалансированный результат, не выдумывает детали. Самая быстрая.'],
+  nagi:['Nagi Denoise V2-L','Обучена на реальном шуме фотокамер. Сохраняет больше деталей в текстурах, на сильном шуме слабее SCUNet. После расчёта ещё чистит цвета на процессоре. Лицензия только для личного использования (CC BY-NC 4.0).']}},
+uk:{dropP:'Перетягніть сюди фото або цілі теки',dropSmall:'JPG, PNG, TIFF, ARW, DNG. Теки переглядаються разом із підтеками. Кидати можна будь-куди у вікно.',
+ pickFiles:'Вибрати файли',pickDir:'Вибрати теку',clear:'Очистити чергу',clearTitle:'Прибирає фото зі списку, файли на диску залишаються',stop:'Зупинити',run:'Запустити',
+ preset:'Режим',strength:'Сила шумозаглушення',strengthHint:'Нижче 100 % частина початкового зерна повертається, щоб фото не виглядало пластиковим. На час обробки це не впливає.',
+ tile:'Розмір плитки',rec:'рекомендовано',out:'Тека для результатів',model:'Модель',loading:'Завантаження…',prec:'Точність обчислень',
+ precAuto:'Автоматично: JPG fp16, RAW і TIFF fp32',precFp16:'Завжди fp16 (швидше)',precFp32:'Завжди fp32 (точніше, SCUNet приблизно в 1,7× повільніше)',
+ lang:'Мова',empty:'Поки нічого обробляти',before:'Оригінал',after:'Без шуму',fit:'Повністю',wheel:'коліщатко',zoom:'масштаб',drag:'перетягування',pan:'зсув',close:'закрити',closeBtn:'Закрити',
+ theme:'Темна тема',custom:'Власний (модель і точність нижче)',customNote:'Без усереднення, модель і точність на ваш вибір.',noModel:'Немає моделі',noNote:'Без опису.',
+ estNone:'Для цієї моделі оцінку не виміряно.',est1024:' з плиткою 1024 px, більша у fp32 не вміщується',
+ estNoFit:v=>`не вміщується в ${v} ГБ відеопам’яті, застосунок сам зменшить плитку`,tight:' (впритул: з іншими застосунками на відеокарті застосунок може зменшити плитку)',
+ estLine:(s,t,g,v)=>`~${s} с на 24 Мп, 400 фото ~${t}, відеопам’ять ${g} з ${v} ГБ`,
+ done:(d,t)=>`<b>${d}</b> / ${t} готово`,errs:e=>` · помилок: <b>${e}</b>`,left:x=>` · залишилось близько <b>${x}</b>`,finishing:' · завершую розпочаті',waiting:q=>` · чекають запуску: ${q}`,finished:' · черга завершена',
+ stWait:'Чекає',stProc:'Обробка',stDone:'Готово',stErr:'Помилка',noResp:'сервер не відповів',fullTitle:'На весь екран',viewFail:'Не вдалося відкрити перегляд: ',loadFail:'Не вдалося завантажити перегляд.',
+ dec:',',u:['год','хв','с'],
+ presets:{fast:['Швидкий','Лише SCUNet.'],balanced:['Збалансований','SCUNet + Nagi. Найкраще співвідношення якості та часу.'],best:['Максимальна якість','Додатково 4 віддзеркалені копії та їх усереднення. Приблизно в 4× повільніше, покращення невелике.']},
+ models:{blend:['SCUNet + Nagi','Обидві моделі та їх середнє (70 % SCUNet, 30 % Nagi). Найкраща за вимірами: чистіша за Nagi, текстури природніші, ніж в одного SCUNet. Ліцензія Nagi лише для особистого використання (CC BY-NC 4.0).'],
+  scunet:['SCUNet','Надійна основа. Чистий, збалансований результат, не вигадує деталей. Найшвидша.'],
+  nagi:['Nagi Denoise V2-L','Навчена на справжньому шумі фотокамер. Зберігає більше деталей у текстурах, на сильному шумі слабша за SCUNet. Після обчислення ще чистить кольори на процесорі. Ліцензія лише для особистого використання (CC BY-NC 4.0).']}}};
+let lang=L[localStorage.lang]?localStorage.lang:'en';
+const T=(k,...a)=>{const v=L[lang][k]??L.en[k];return typeof v==='function'?v(...a):v};
+const mkey=f=>f.includes('+')?'blend':f.startsWith('nagi')?'nagi':f.startsWith('scunet')?'scunet':null;  // model file -> translation / estimate key
+function applyLang(){
+  document.documentElement.lang=lang;
+  for(const e of document.querySelectorAll('[data-t]')) e.textContent=T(e.dataset.t);
+  for(const e of document.querySelectorAll('[data-tt]')){e.title=T(e.dataset.tt); if(e.id==='theme') e.ariaLabel=e.title}
+  $('#tile option[value="2048"]').text=`2048 px (${T('rec')})`;
+  $('#lang').value=lang;
+}
+for(const [k,n] of Object.entries(LANGS)){
+  $('#lang').add(new Option(n,k));
+  const b=document.createElement('button'); b.className='mopt'; b.innerHTML='<b></b>'; b.querySelector('b').textContent=n;
+  b.onclick=()=>{setLang(k); $('#langPick').hidden=true}; $('#langList').appendChild(b);
+}
+function setLang(k){lang=localStorage.lang=k; applyLang(); if(presets.length){fillPresets(); setPreset($('#preset').value)} if(items.length) summary()}
+$('#lang').onchange=e=>setLang(e.target.value);
+$('#langPick').hidden=!!localStorage.lang;
+applyLang();
+fetch('/api/config').then(r=>r.json()).then(c=>{$('#out').value=c.out; models=c.models; vram=c.vram; presets=c.presets;
+  $('#tile').value=localStorage.tile||c.tile;
+  fillPresets();
+  model=(models.find(m=>m.file===localStorage.model)||models[0]||{}).file||'';
+  const saved=localStorage.preset;
+  setPreset(saved==='custom'||presets.some(p=>p.id===saved)?saved:(presets.find(p=>p.id==='balanced')||presets[0]||{}).id)});
+function fillPresets(){const s=$('#preset'), v=s.value; s.innerHTML='';
+  for(const p of presets) s.add(new Option((L[lang].presets[p.id]||[p.title])[0],p.id));
+  s.add(new Option(T('custom'),'custom')); s.value=v}
+function setPreset(id){  // a preset picks model + flip averaging; touching model or precision by hand switches to custom
+  const p=presets.find(x=>x.id===id);
+  if(p){model=p.model; tta=p.tta; $('#prec').value=localStorage.prec='auto'} else tta=1;
+  $('#preset').value=p?id:'custom'; localStorage.preset=$('#preset').value; localStorage.model=model;
+  $('#presetNote').textContent=p?(L[lang].presets[p.id]||[,p.note])[1]:T('customNote');
+  renderModels();
+}
+$('#preset').onchange=e=>setPreset(e.target.value);
+function renderModels(){
+  const tr=m=>L[lang].models[mkey(m.file)]||[m.title,m.note], cur=models.find(m=>m.file===model), ct=cur?tr(cur):[T('noModel'),''];
+  $('#modelName').textContent=ct[0]; $('#modelNote').textContent=ct[1]; tileEst();
+  const ML=$('#modelList'); ML.innerHTML='';
+  for(const m of models){
+    const b=document.createElement('button'); b.className='mopt'+(m.file===model?' on':'');
+    b.innerHTML='<b></b><span></span><small></small>';
+    b.querySelector('b').textContent=tr(m)[0]; b.querySelector('span').textContent=tr(m)[1]||T('noNote'); b.querySelector('small').textContent=m.file;
+    b.onclick=()=>{model=m.file; toggleModels(false); const p=presets.find(x=>x.model===model&&x.tta===1&&$('#prec').value==='auto'); setPreset(p?p.id:'custom')};
+    ML.appendChild(b);
+  }
+}
+function toggleModels(open){$('#modelList').hidden=!open; $('#modelBtn').setAttribute('aria-expanded',open)}
+$('#modelBtn').onclick=()=>toggleModels($('#modelList').hidden);
+$('#prec').value=localStorage.prec||'auto'; $('#prec').onchange=e=>{localStorage.prec=e.target.value; if(e.target.value!=='auto') setPreset('custom'); else tileEst()};
+$('#tile').onchange=e=>{localStorage.tile=e.target.value; tileEst()};
+// measured (compiled, fp32 Nagi eager): model time for one 24 MP photo, RTX 3080. [seconds, GB VRAM]; null = doesn't fit, app halves the tile
+const EST={scunet:{fp16:{512:[4.5,1],768:[4.4,1.4],1024:[3.6,1.9],1536:[3.6,3.2],1792:[4.9,4],2048:[3.2,5]},fp32:{512:[11.1,1.4],768:[10.7,2.1],1024:[8.8,3.1],1536:[9.2,5.7],1792:null,2048:null}},
+           nagi:{fp16:{512:[9.5,1.2],768:[9.2,1.3],1024:[10.8,1.8],1536:[8.8,3.3],1792:[10.5,4.2],2048:[9.6,5.3]},fp32:{512:[19.8,1.3],768:[19.4,2.1],1024:[19.6,3.2],1536:[19.1,6.3],1792:null,2048:null}},
+           blend:{fp16:{512:[7,2.1],768:[6.5,2.1],1024:[5.9,2.2],1536:[5.7,3.6],1792:[7.6,4.6],2048:[4.6,5.7]},fp32:{512:[20,2.1],768:[19.3,2.4],1024:[18.5,3.5],1536:[20,6.6],1792:null,2048:null}}};
+function tileEst(){
+  const t=+$('#tile').value, key=mkey(model), p=$('#prec').value;
+  if(!EST[key]){$('#tileEst').textContent=T('estNone');return}
+  const n=x=>String(x).replace('.',T('dec')), one=(prec,lbl)=>{let e=EST[key][prec][t], note='';
+    if(!e&&prec==='fp32'&&t>1536){e=EST[key].fp32[1024]; note=T('est1024')}
+    if(!e)return lbl+T('estNoFit',n(vram));
+    const tight=e[1]+1>vram*.9?T('tight'):'';
+    const s=Math.round(e[0]*tta*10)/10;  // flip averaging = that many passes
+    return lbl+T('estLine',n(s),fmt(s*400),n(e[1]),n(vram))+note+tight};
+  $('#tileEst').textContent=p==='auto'?one('fp16','JPG: ')+'. RAW: '+one('fp32','')+'.':one(p,'')+'.';
+}
+mix.oninput=()=>$('#mixv').textContent=mix.value+' %';
+
+/* ---- input: files, folders, drag and drop ---- */
+$('#pickFiles').onclick=e=>{e.stopPropagation();$('#file').click()};
+$('#pickDir').onclick=e=>{e.stopPropagation();$('#dir').click()};
+drop.onclick=()=>$('#file').click();
+$('#file').onchange=e=>{add([...e.target.files]);e.target.value=''};
+$('#dir').onchange=e=>{const fs=[...e.target.files], pr=window.pickedRel; window.pickedRel=null;  // pickedRel: from window.py (WebKitGTK gives no relative path)
+  fs.forEach((f,i)=>f.rel=pr?.length===fs.length?pr[i]:f.webkitRelativePath.split('/').slice(0,-1).join('/'));
+  add(fs);e.target.value=''};
+let dragDepth=0;
+addEventListener('dragenter',e=>{e.preventDefault();if(!V.el.classList.contains('on')&&dragDepth++===0)drop.classList.add('over')});
+addEventListener('dragleave',()=>{if(--dragDepth<=0){dragDepth=0;drop.classList.remove('over')}});
+addEventListener('dragover',e=>e.preventDefault());
+addEventListener('drop',async e=>{e.preventDefault();dragDepth=0;drop.classList.remove('over');
+  if(V.el.classList.contains('on'))return;
+  const dt=e.dataTransfer, files=[...dt.files];
+  const ents=[...dt.items].map(i=>i.webkitGetAsEntry?.()).filter(Boolean); // grab synchronously, items die after await
+  if(!ents.length) return add(files);
+  const out=[];
+  async function walk(en){
+    if(en.isFile) {const f=await new Promise(r=>en.file(r,()=>r(null))); if(f){f.rel=en.fullPath.split('/').slice(1,-1).join('/'); out.push(f)}}
+    else if(en.isDirectory){const rd=en.createReader();
+      for(;;){const b=await new Promise(r=>rd.readEntries(r,()=>r([]))); if(!b.length)break; for(const c of b) await walk(c)}}
+  }
+  for(const en of ents) await walk(en);
+  add(out)});
+
+/* ---- queue ---- */
+const items=[]; const queue=[]; let busy=0, active=null, t0=0, n0=0, stopped=false;  // busy = photos in flight; t0/n0 = start of this run, for the ETA
+const kind=n=>{const e=n.split('.').pop().toUpperCase();return {JPEG:'JPG',TIFF:'TIF'}[e]||e};
+function add(files){
+  const key=f=>(f.rel?f.rel+'/':'')+f.name;  // f.rel = source subfolder, mirrored in the output as *_denoise
+  files=files.filter(f=>OKRE.test(f.name)).sort((a,b)=>key(a).localeCompare(key(b),undefined,{numeric:true}));
+  if(!files.length) return;
+  if(!items.length) list.innerHTML='';
+  for(const f of files){
+    const raw=RAWRE.test(f.name), el=document.createElement('div'); el.className='item';
+    el.innerHTML=`<span class="name"></span><span class="tag ${raw?'raw':''}">${kind(f.name)}</span><span class="tag wait st" data-t="stWait">${T('stWait')}</span><span class="t"></span>`;
+    el.querySelector('.name').textContent=key(f); el.querySelector('.name').title=key(f);
+    const it={f,el,id:null,dst:null,secs:0}; el.onclick=()=>it.id&&show(it,true);
+    items.push(it); queue.push(it); list.appendChild(el);
+  }
+  summary();  // no auto start: the user presses Start
+}
+$('#run').onclick=()=>pump();
+$('#stop').onclick=()=>{stopped=true;summary()};  // pause: photos in flight finish, the rest keeps waiting
+$('#clear').onclick=()=>{  // drop everything not in flight from the list (outputs on disk stay)
+  queue.length=0;
+  for(const it of items.filter(i=>!i.busy)){it.el.remove(); items.splice(items.indexOf(it),1)}
+  if(active&&!items.includes(active)){active=null;$('#top').classList.remove('on');$('#top').innerHTML='';drop.classList.remove('small')}
+  if(!items.length){list.innerHTML=`<p class="empty" data-t="empty">${T('empty')}</p>`;$('#sum').hidden=$('#progw').hidden=true}else summary();
+};
+function fmt(s){s=Math.round(s);const [h,m,c]=T('u');return s>=3600?`${Math.floor(s/3600)} ${h} ${Math.round(s%3600/60)} ${m}`:s>=60?`${Math.round(s/60)} ${m}`:`${s} ${c}`}
+function summary(){
+  const done=items.filter(i=>i.id).length, err=items.filter(i=>i.err).length, total=items.length;
+  const finished=done+err, left=queue.length+busy, running=busy&&!stopped, per=done+err>n0?(performance.now()-t0)/1000/(done+err-n0):0;  // real throughput (2 photos overlap)
+  $('#sum').hidden=$('#progw').hidden=false;
+  $('#sumt').innerHTML=T('done',done,total)+(err?T('errs',err):'')+(running?(per?T('left',fmt(left*per)):''):busy?T('finishing'):queue.length?T('waiting',queue.length):T('finished'));
+  $('#run').disabled=!queue.length||running; $('#stop').disabled=!running; $('#clear').disabled=items.every(i=>i.busy);
+  $('#prog').style.transform=`scaleX(${finished/total})`;
+}
+function pump(){  // 2 at once: while one is on the GPU the server reads/saves the other (GPU itself is still one at a time)
+  if(!busy){t0=performance.now(); n0=items.filter(i=>i.id||i.err).length}
+  stopped=false;
+  while(busy<2&&queue.length) worker();
+}
+async function worker(){
+  busy++;
+  while(queue.length&&!stopped){
+    const it=queue.shift(); it.busy=true; const st=it.el.querySelector('.st'); st.className='tag st'; st.dataset.t='stProc'; st.textContent=T('stProc'); summary();
+    const t=performance.now();
+    try{
+      const q=new URLSearchParams({name:it.f.name,rel:it.f.rel||'',mix:mix.value/100,out:$('#out').value,model,prec:$('#prec').value,tile:$('#tile').value,tta});
+      const r=await fetch('/api/process?'+q,{method:'POST',body:it.f});
+      const d=await r.json().catch(()=>({error:T('noResp')+' ('+r.status+')'})); if(!r.ok||d.error) throw new Error(d.error||r.status);
+      it.id=d.id; it.dst=d.out; it.secs=d.secs??(performance.now()-t)/1000;
+      st.className='tag ok st'; st.dataset.t='stDone'; st.textContent=T('stDone'); it.el.querySelector('.t').textContent=it.secs.toFixed(1)+' s'; it.el.classList.add('done');
+      if(!active) show(it,false);  // the first finished photo goes on top automatically
+    }catch(e){it.err=e.message; st.className='tag err st'; st.dataset.t='stErr'; st.textContent=T('stErr'); it.el.title=e.message; it.el.querySelector('.t').textContent=''; it.el.querySelector('.name').textContent=it.f.name+' – '+e.message}
+    it.busy=false;
+  }
+  busy--; summary();
+}
+
+/* ---- top preview ---- */
+function show(it,scroll){
+  active?.el.classList.remove('active'); active=it; it.el.classList.add('active');
+  const raw=RAWRE.test(it.f.name), top=$('#top'); top.classList.add('on'); drop.classList.add('small');
+  top.innerHTML=`<div class="thead"><span class="name"></span><span class="tag ${raw?'raw':''}">${kind(it.f.name)}</span><span class="path"></span></div>`;
+  top.querySelector('.name').textContent=it.f.name; top.querySelector('.path').textContent=it.dst;
+  top.appendChild(compare(it));
+  if(scroll) scrollTo({top:0,behavior:'smooth'});
+}
+function compare(it){
+  const id=it.id, c=document.createElement('div'); c.className='cmp';
+  c.innerHTML=`<img src="/p/${id}_as.jpg"><img class="top" src="/p/${id}_bs.jpg"><div class="bar"></div><span class="lbl l" data-t="before">${T('before')}</span><span class="lbl r" data-t="after">${T('after')}</span><input type="range" min="0" max="100" value="50"><button class="exp" data-tt="fullTitle" title="${T('fullTitle')}"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>`;
+  const top=c.querySelector('.top'), bar=c.querySelector('.bar'), rg=c.querySelector('input'), btn=c.querySelector('.exp');
+  rg.oninput=()=>{const v=rg.value;top.style.clipPath=`inset(0 ${100-v}% 0 0)`;bar.style.left=v+'%'};
+  const open=async()=>{
+    if(btn.disabled) return;
+    btn.disabled=true; c.style.cursor='progress';
+    try{
+      const u='/api/full?id='+id+'&name='+encodeURIComponent(it.f.name);
+      let r=await fetch(u); if(!r.ok) r=await fetch(u,{method:'POST',body:it.f});
+      const d=await r.json().catch(()=>({error:T('noResp')})); if(!r.ok||d.error) throw new Error(d.error||r.status);
+      openView(`/p/${id}_b.jpg`,`/p/${id}_a.jpg`,+rg.value);
+    }catch(e){alert(T('viewFail')+e.message)}
+    btn.disabled=false; c.style.cursor='';
+  };
+  btn.onclick=open; c.ondblclick=open;
+  return c;
+}
+
+/* ---- fullscreen viewer: wheel zoom around cursor, drag to pan, draggable split ---- */
+const V={el:$('#view'),stage:$('#stage'),lb:$('#lbefore'),split:$('#split'),s:1,x:0,y:0,w:0,h:0,sp:50,fit:1};
+const imgA=new Image(), imgB=new Image(); V.stage.appendChild(imgA); V.lb.appendChild(imgB);
+function draw(){
+  for(const i of [imgA,imgB]) i.style.transform=`translate(${V.x}px,${V.y}px) scale(${V.s})`;
+  V.el.classList.toggle('px',V.s>=2);
+  $('#zl').textContent=Math.round(V.s*100)+' %';
+  V.lb.style.clipPath=`inset(0 ${100-V.sp}% 0 0)`; V.split.style.left=V.sp+'%';
+}
+function fitView(){V.fit=Math.min(innerWidth/V.w,innerHeight/V.h);V.s=V.fit;V.x=(innerWidth-V.w*V.s)/2;V.y=(innerHeight-V.h*V.s)/2;draw()}
+function zoomAt(ns,cx,cy){ns=Math.min(Math.max(ns,V.fit*0.5),32);V.x=cx-(cx-V.x)*ns/V.s;V.y=cy-(cy-V.y)*ns/V.s;V.s=ns;draw()}
+function openView(b,a,sp){
+  V.sp=sp; V.el.classList.add('on'); document.body.style.overflow='hidden'; document.activeElement?.blur();
+  imgA.onload=()=>{V.w=imgA.naturalWidth;V.h=imgA.naturalHeight;imgA.style.width=imgB.style.width=V.w+'px';fitView()};
+  imgA.onerror=()=>{closeView();alert(T('loadFail'))};
+  imgB.src=b; imgA.src=a;
+  if(imgA.complete&&imgA.naturalWidth) imgA.onload();  // same photo again: cached, load may not fire
+}
+const closeView=()=>{V.el.classList.remove('on');document.body.style.overflow=''};
+$('#vx').onclick=closeView; $('#vfit').onclick=fitView; $('#v100').onclick=()=>zoomAt(1,innerWidth/2,innerHeight/2);
+addEventListener('keydown',e=>{if(!V.el.classList.contains('on'))return;
+  if(e.key==='Escape')closeView(); else if(e.key==='0')fitView(); else if(e.key==='1')zoomAt(1,innerWidth/2,innerHeight/2)});
+addEventListener('resize',()=>V.el.classList.contains('on')&&fitView());
+V.el.addEventListener('wheel',e=>{e.preventDefault();zoomAt(V.s*Math.pow(1.0015,-e.deltaY),e.clientX,e.clientY)},{passive:false});
+V.stage.ondblclick=e=>Math.abs(V.s-1)<.01?fitView():zoomAt(1,e.clientX,e.clientY);
+let pan=null;
+V.stage.onpointerdown=e=>{e.preventDefault();getSelection().removeAllRanges();pan={x:e.clientX-V.x,y:e.clientY-V.y};V.stage.setPointerCapture(e.pointerId);V.stage.classList.add('drag')};
+V.stage.onpointermove=e=>{if(!pan)return;V.x=e.clientX-pan.x;V.y=e.clientY-pan.y;draw()};
+V.stage.onpointerup=V.stage.onpointercancel=()=>{pan=null;V.stage.classList.remove('drag')};
+for(const ev of ['dragstart','selectstart','contextmenu']) V.el.addEventListener(ev,e=>e.preventDefault());
+let sd=false;
+V.split.onpointerdown=e=>{e.preventDefault();sd=true;V.split.setPointerCapture(e.pointerId)};
+V.split.onpointermove=e=>{if(sd){V.sp=Math.min(100,Math.max(0,e.clientX/innerWidth*100));draw()}};
+V.split.onpointerup=V.split.onpointercancel=()=>sd=false;
+</script>
+</body>
+</html>

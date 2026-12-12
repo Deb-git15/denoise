@@ -1,0 +1,14 @@
+# model weights: downloaded by install.sh / by hand, never committed (size + licences)
+models/*
+!models/.gitkeep
+*.pth
+*.pt
+*.safetensors
+
+# local results with private photos
+benchmark*/
+porovnani/
+testy/
+
+__pycache__/
+*.part

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Denoise: local AI photo denoising for Linux</title>
+<meta name="description" content="Drop in photos or whole folders and denoise them on your own NVIDIA GPU. JPG, TIFF and RAW. Nothing leaves your computer.">
+<style>
+:root{--bg:#F7F6F3;--card:#FFFFFF;--line:#EAEAEA;--ink:#111111;--body:#2F3437;--mute:#787774;
+  --sans:'SF Pro Display','Geist Sans','Helvetica Neue','Switzer',system-ui,sans-serif;--mono:'Geist Mono','SF Mono','JetBrains Mono',ui-monospace,monospace;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#191919;--card:#212121;--line:#323232;--ink:#EDEDEB;--body:#C9C9C6;--mute:#8C8B87;color-scheme:dark}}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--body);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+main{max-width:1100px;margin:0 auto;padding:32px 24px 96px}
+a{color:var(--ink)}
+header{display:flex;align-items:center;justify-content:space-between;height:32px}
+header b{font:500 15px var(--sans);color:var(--ink)}
+header nav{display:flex;gap:24px;font-size:14px}header nav a{color:var(--mute);text-decoration:none}header nav a:hover{color:var(--ink)}
+.hero{padding:96px 0 48px;max-width:720px}
+h1{font:500 48px/1.1 var(--sans);color:var(--ink);letter-spacing:-.02em}
+.hero p{margin-top:20px;font-size:18px;color:var(--mute)}
+.cta{margin-top:32px;display:flex;gap:12px;flex-wrap:wrap}
+.btn{font:500 14px var(--sans);text-decoration:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:6px;padding:10px 16px}
+.btn.solid{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.shot{display:block;width:100%;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.shot.main{max-height:720px;object-fit:cover;object-position:top}
+section{margin-top:96px}
+h2{font:500 28px/1.2 var(--sans);color:var(--ink);letter-spacing:-.01em}
+section>p.lead{margin-top:12px;color:var(--mute);max-width:640px}
+.grid{margin-top:32px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.card{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:24px}
+.card b{display:block;font-weight:500;color:var(--ink)}
+.card p{margin-top:8px;font-size:14px;color:var(--mute)}
+.two{margin-top:32px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+table{margin-top:24px;width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)}
+th{font-weight:500;color:var(--mute)}td{color:var(--body)}td.n,th.n{text-align:right;font-family:var(--mono);font-size:13px}
+tr.best td{color:var(--ink);font-weight:500}
+.note{margin-top:12px;font-size:13px;color:var(--mute)}
+pre{margin-top:24px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;overflow-x:auto;font:13px/1.7 var(--mono);color:var(--ink)}
+ul.req{margin-top:16px;padding-left:20px;color:var(--body)}ul.req li{margin-top:4px}
+code{font:13px var(--mono);color:var(--ink)}
+footer{margin-top:96px;padding-top:24px;border-top:1px solid var(--line);font-size:13px;color:var(--mute);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+@media(max-width:800px){h1{font-size:34px}.hero{padding-top:56px}.grid,.two{grid-template-columns:1fr}header nav a.hide{display:none}}
+</style>
+</head>
+<body>
+<main>
+  <header><b>Denoise</b><nav><a class="hide" href="#features">Features</a><a class="hide" href="#speed">Speed</a><a href="#install">Install</a><a class="repo" href="https://github.com/">GitHub</a></nav></header>
+
+  <div class="hero">
+    <h1>Denoise your photos on your own GPU</h1>
+    <p>Drop in photos or whole folders. Denoise runs them through AI models on your NVIDIA card and saves the results next to the originals. JPG, TIFF and RAW. Nothing leaves your computer.</p>
+    <div class="cta"><a class="btn solid" href="#install">Install</a><a class="btn repo" href="https://github.com/">Source on GitHub</a></div>
+  </div>
+
+  <img class="shot main" src="screenshot-main.png" alt="Denoise main window: before/after comparison on top, settings and photo queue below" width="1280" height="1952">
+
+  <section id="features">
+    <h2>Built for batches of real photos</h2>
+    <p class="lead">Made for evenings of ISO 6400 shots: a few hundred photos in, clean files out, originals untouched.</p>
+    <div class="grid">
+      <div class="card"><b>JPG, TIFF and RAW</b><p>ARW, DNG, NEF, CR2, CR3. JPG keeps its EXIF and colour profile; RAW and TIFF are saved as 16-bit TIFF.</p></div>
+      <div class="card"><b>Whole folders</b><p>Subfolders keep their structure. A queue with a time estimate, stop at any time. Originals are never overwritten.</p></div>
+      <div class="card"><b>Three modes</b><p>Fast, Balanced and Best quality. Balanced averages two models and measured best in every test; it needs the optional Nagi weights (non-commercial).</p></div>
+      <div class="card"><b>Before and after</b><p>A comparison slider and a full-screen viewer that zooms down to single pixels.</p></div>
+      <div class="card"><b>Strength control</b><p>Below 100 % some of the original grain comes back, so faces and textures don't look plastic.</p></div>
+      <div class="card"><b>Five languages</b><p>English, Français, Čeština, Русский, Українська. Chosen on first start.</p></div>
+    </div>
+    <div class="two">
+      <img class="shot" src="screenshot-viewer.png" alt="Full-screen viewer at 200 % zoom, noisy original on the left, denoised on the right" width="1280" height="822" loading="lazy">
+      <img class="shot" src="screenshot-dark.png" alt="Dark mode with the model picker open" width="1280" height="822" loading="lazy">
+    </div>
+  </section>
+
+  <section id="speed">
+    <h2>Speed</h2>
+    <p class="lead">One 24 MP photo on an RTX 3080, measured as a batch through the app including loading and saving.</p>
+    <table>
+      <tr><th>Mode</th><th class="n">JPG</th><th class="n">RAW / TIFF</th><th class="n">400 JPG photos</th></tr>
+      <tr><td>Fast (SCUNet)</td><td class="n">3.8 s</td><td class="n">~9 s</td><td class="n">~25 min</td></tr>
+      <tr class="best"><td>Balanced (SCUNet + Nagi)</td><td class="n">5.6 s</td><td class="n">~19 s</td><td class="n">~38 min</td></tr>
+      <tr><td>Best quality</td><td class="n">~19 s</td><td class="n">~75 s</td><td class="n">~2 h</td></tr>
+    </table>
+    <p class="note">Compiled models, large tiles and two photos in flight keep the GPU busy about 90 % of the time. A 6 GB card works with smaller tiles, a little slower.</p>
+  </section>
+
+  <section id="quality">
+    <h2>Quality</h2>
+    <p class="lead">How much of the error to the clean photo is gone, compared with the noisy original. Measured on real camera noise.</p>
+    <table>
+      <tr><th>Test</th><th class="n">Fast</th><th class="n">Balanced</th></tr>
+      <tr><td>Nam dataset (25 crops)</td><td class="n">−47 %</td><td class="n">−51 %</td></tr>
+      <tr><td>Sony a6400 at ISO 16000</td><td class="n">−42 %</td><td class="n">−46 %</td></tr>
+    </table>
+    <p class="note">PSNR 42.50 → 43.19 dB and 32.50 → 32.99 dB. Restormer, MIRNet v2, NAFNet and RealPLKSR were tested too and scored lower.</p>
+  </section>
+
+  <section id="install">
+    <h2>Install</h2>
+    <ul class="req">
+      <li>Linux with an NVIDIA GPU and driver, 4 GB VRAM or more</li>
+      <li><a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>, which fetches Python and the libraries itself</li>
+      <li>Optional, for the native window: GTK4, WebKitGTK 6 and PyGObject. Without them the app opens in your browser</li>
+    </ul>
+<pre><span class="clone">git clone https://github.com/&lt;user&gt;/denoise.git</span>
+cd denoise
+./install.sh</pre>
+    <p class="note">The installer downloads the SCUNet model (72 MB) and adds Denoise to your application menu. The first run compiles the model for your GPU, which takes a few minutes once.</p>
+  </section>
+
+  <footer><span>Code under MIT. SCUNet weights Apache-2.0. Optional Nagi weights are CC BY-NC 4.0, non-commercial only, and are not included.</span><a class="repo" href="https://github.com/">GitHub</a></footer>
+</main>
+<script>
+// user.github.io/repo -> github.com/user/repo, so the page needs no hard-coded account
+const [u]=location.hostname.split('.'), r=location.pathname.split('/')[1];
+if(location.hostname.endsWith('github.io')&&r){const url=`https://github.com/${u}/${r}`;
+  document.querySelectorAll('a.repo').forEach(a=>a.href=url);
+  document.querySelector('.clone').textContent=`git clone ${url}.git`}
+</script>
+</body>
+</html>
