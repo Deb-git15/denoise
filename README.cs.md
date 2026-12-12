@@ -1,6 +1,6 @@
 # Denoise
 
-Lokální AI odšumění fotek pro Linux (a zkušebně Windows) s NVIDIA grafikou. Přetáhneš fotky nebo celé složky, appka je projede modelem a uloží vedle originálů do vlastní složky. Nic se neposílá na internet.
+Lokální AI odšumění fotek pro Linux, Windows a macOS (Apple Silicon), na vlastní grafice. Přetáhneš fotky nebo celé složky, appka je projede modelem a uloží do nové složky se stejnou strukturou. Nic se neposílá na internet.
 
 [English](README.md) · **Čeština**
 
@@ -12,8 +12,17 @@ Appka umí česky, anglicky, francouzsky, rusky a ukrajinsky. Jazyk se vybírá 
 
 ## Co umí
 
-- **JPG, PNG, TIFF i RAW** (ARW, DNG, NEF, CR2, CR3). JPG zůstane JPG i s EXIF a barevným profilem, RAW a TIFF se uloží jako 16bit TIFF.
-- **Dávky stovek fotek**: celé složky i s podsložkami, fronta s odhadem času, zastavení kdykoli. Originály se nikdy nepřepisují (`foto_denoise.jpg`, `foto_denoise_2.jpg`, …). Složky si zachovají strukturu: `Výlet/den1/foto.jpg` → `výstup/Výlet_denoise/den1_denoise/foto_denoise.jpg`.
+- **JPG, PNG, TIFF i RAW** (ARW, DNG, NEF, CR2, CR3). Každý soubor si zachová název, příponu i formát (JPG i s EXIF a barevným profilem); RAW se zpátky zapsat nedá, uloží se jako 16bit TIFF.
+- **Dávky stovek fotek**: celé složky i s podsložkami, fronta s odhadem času, zastavení a pokračování kdykoli. Každé spuštění má vlastní složku se stejnou strukturou jako zdroj, originálů se nic nedotkne:
+
+  ```
+  Výlet/                     Obrázky/denoised/batch 2026-12-12 23-15/
+  ├── den1/foto1.JPG    →    ├── den1/foto1.JPG
+  ├── den2/foto2.ARW         ├── den2/foto2.tif
+  └── foto3.JPG              └── foto3.JPG
+  ```
+
+  Po dokončení fronty otevře tlačítko *Otevřít složku* výsledek ve správci souborů.
 - **Porovnání před/po** s posuvníkem, celoobrazovkový náhled se zoomem až na pixely.
 - **Síla odšumění** 0–100 %: pod 100 % se vrátí část původního zrna, aby fotka nevypadala plasticky.
 - **Tři režimy**: *Rychlý* (SCUNet), *Vyvážený* (průměr SCUNet a Nagi, měřeně nejlepší) a *Nejvyšší kvalita* (navíc průměr ze 4 převrácených kopií fotky). Bez vah Nagi zbude Rychlý a Nejvyšší kvalita.
@@ -44,39 +53,89 @@ Grafika s 6 GB paměti zvládne menší dlaždice (768–1024 px), jen o něco p
 
 ## Kvalita
 
-PSNR v dB, víc = blíž čisté fotce. Měřeno přes `tools/kvalita.py` stejnou cestou jako appka:
+Kolik šumu ubylo oproti zašuměné fotce; v závorce PSNR v dB (víc = blíž čisté fotce). Měřeno stejnou cestou jako appka (`tools/kvalita.py`):
 
 | | PolyU (100 výřezů) | Nam (25 výřezů) | a6400, ISO 16000 |
 |---|---|---|---|
-| bez odšumění | 35,97 | 37,06 | 27,71 |
-| SCUNet | 38,03 | 42,50 | 32,50 |
-| Nagi | 39,81 | 40,20 | 30,33 |
-| **SCUNet + Nagi (70/30)** | **39,19** | **43,19** | **32,99** |
+| bez odšumění | 0 % (35,97) | 0 % (37,06) | 0 % (27,71) |
+| SCUNet | 21 % (38,03) | 47 % (42,50) | 42 % (32,50) |
+| Nagi | 36 % (39,81) | 30 % (40,20) | 26 % (30,33) |
+| **SCUNet + Nagi (70/30)** | **31 % (39,19)** | **51 % (43,19)** | **46 % (33,00)** |
 
 - **PolyU** a **Nam** jsou páry zašuměná/čistá fotka ze skutečných foťáků. Nagi byl na PolyU trénovaný, proto tam vychází nejlíp.
 - **a6400 ISO 16000** jsou dva snímky ze stativu. Čistou fotku nemáme, chyba se odhaduje z rozdílu dvou šumů (Noise2Noise).
-- Průměr dvou různých modelů potlačí chyby každého z nich. Přidaný třetí model (Restormer, MIRNet v2, NAFNet, SCUNet GAN) už nepomohl víc než o 0,05 dB.
-- Samy o sobě vyšly hůř než SCUNet: Restormer, MIRNet v2, NAFNet (trénované na šum z mobilů, SIDD) a RealPLKSR DeNoise.
+- Průměr dvou různých modelů potlačí chyby každého z nich.
 - Průměrování převrácených kopií (režim Nejvyšší kvalita) přidá jen ~0,05 dB. fp32 proti fp16 nepřidá nic měřitelného.
+
+### Všechny vyzkoušené modely
+
+15 modelů na stejných datech (prosinec 2026). Čas = jedna fotka 24 MP na RTX 3080 bez `torch.compile`; appka model kompiluje a je až 4× rychlejší.
+
+| Model | PolyU | Nam | a6400, ISO 16000 | Čas |
+|---|---|---|---|---|
+| **SCUNet + Nagi (70/30)** | **31 % (39,19)** | **51 % (43,19)** | **46 % (33,00)** | 22 s |
+| SCUNet | 21 % (38,03) | 47 % (42,50) | 42 % (32,50) | 6 s |
+| SCUNet GAN | 12 % (37,09) | 32 % (40,38) | 41 % (32,27) | 6 s |
+| MIRNet v2 | 15 % (37,39) | 25 % (39,57) | 34 % (31,34) | 35 s |
+| NAFNet-32 (SIDD) | 13 % (37,13) | 28 % (39,88) | 33 % (31,15) | 4 s |
+| Uformer-16 (SIDD) | 17 % (37,61) | 31 % (40,29) | 27 % (30,47) | 4 s |
+| MPRNet (SIDD) | 16 % (37,47) | 27 % (39,76) | 27 % (30,47) | 21 s |
+| Nagi | 36 % (39,81) | 30 % (40,20) | 26 % (30,33) | 15 s |
+| Uformer-B (SIDD) | 16 % (37,44) | 27 % (39,77) | 25 % (30,18) | 9 s |
+| Restormer | 17 % (37,63) | 32 % (40,43) | 22 % (29,86) | 28 s |
+| RealPLKSR DeNoise | hůř (29,78) | hůř (30,22) | 27 % (30,39) | 21 s |
+| NIND UtNet | 0 % (36,01) | 13 % (38,28) | 2 % (27,91) | 2 s |
+| PromptIR | hůř (29,96) | hůř (31,27) | hůř (27,24) | 24 s |
+| NAFNet-64 (SIDD) | 1 % (36,04) | 21 % (39,09) | ve fp16 se rozbije | 9 s |
+| DRUNet | 5 % (36,39) | 10 % (37,98) | — | — |
+| RAM | 7 % (36,61) | 14 % (38,34) | — | — |
+
+- Žádný nepřekoná SCUNet + Nagi. Modely trénované na šum z mobilů (SIDD: NAFNet, Uformer, MPRNet) nebo na umělý šum (DRUNet, RAM, PromptIR) jsou na fotkách z foťáku horší; PromptIR a RealPLKSR vyšly dokonce hůř než neupravená fotka.
+- Třetí model ve směsi (Uformer, MPRNet, NAFNet, SCUNet GAN, NIND) přidá nanejvýš 0,15 dB (asi 1 %), nestojí to za čas navíc.
+- SCUNet + NAFNet-32 by byla nejlepší dvojice na fotce z a6400 (48 %), ale NAFNet ve fp16 přetéká: verze se šířkou 64 zničí celé plochy fotky. Proto se nepoužívá.
+- DRUNet a RAM potřebují na vstupu sílu šumu; odhadla se z každé fotky a doladila na nejlepší výsledek.
 
 ## Instalace
 
-Potřebuješ:
+| | Grafika | Poznámka |
+|---|---|---|
+| **Linux** (Arch, CachyOS, Ubuntu, Debian, Fedora, openSUSE, …) | NVIDIA GeForce řada RTX 20 nebo novější, ovladač 580+ | vyzkoušeno na CachyOS + RTX 3080 |
+| **Windows 10/11** | totéž | zkušebně, zatím nevyzkoušené |
+| **macOS 12.3+** | Apple Silicon (M1 a novější) | zkušebně, zatím nevyzkoušené; pomalejší než NVIDIA, Intel Macy ne |
 
-- Linux, NVIDIA grafiku s ovladačem (CUDA), aspoň 4 GB VRAM
-- [uv](https://docs.astral.sh/uv/getting-started/installation/) (stáhne Python a knihovny sám, poprvé to trvá pár minut)
-- pro nativní okno GTK4 + WebKitGTK 6 a PyGObject. Bez nich se appka otevře v prohlížeči.
-  - Arch / CachyOS: `sudo pacman -S webkitgtk-6.0 python-gobject zenity`
-  - Fedora: `sudo dnf install webkitgtk6.0 python3-gobject zenity`
-  - Ubuntu 24.04+: `sudo apt install gir1.2-webkit-6.0 python3-gi zenity`
+Aspoň 4 GB paměti grafiky. Bez použitelné grafiky appka pojede na procesoru, ale minuty na fotku; v nastavení to napíše.
+
+### Linux
+
+Potřebuješ [uv](https://docs.astral.sh/uv/getting-started/installation/) (stáhne Python a knihovny sám, poprvé to trvá pár minut) a pro nativní okno GTK4 + WebKitGTK 6 a PyGObject. Bez nich se appka otevře v prohlížeči.
+
+| Distribuce | Balíčky pro okno (volitelné) |
+|---|---|
+| Arch / CachyOS / Manjaro | `sudo pacman -S webkitgtk-6.0 python-gobject zenity` |
+| Ubuntu 24.04+ / Debian 13+ | `sudo apt install gir1.2-webkit-6.0 python3-gi zenity` |
+| Fedora | `sudo dnf install webkitgtk6.0 python3-gobject zenity` |
 
 ```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
 git clone https://github.com/<uživatel>/denoise.git
 cd denoise
 ./install.sh
 ```
 
-`install.sh` stáhne model SCUNet (72 MB) do `models/` a přidá Denoise do nabídky aplikací a na plochu.
+`install.sh` stáhne model SCUNet (72 MB) do `models/` a přidá Denoise do nabídky aplikací a na plochu. Ovladač NVIDIA zkontroluješ příkazem `nvidia-smi`: musí ukázat verzi 580 nebo novější (CUDA 13).
+
+### macOS (zkušebně, zatím nevyzkoušené)
+
+Apple Silicon (M1 a novější), macOS 12.3 a novější:
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+git clone https://github.com/<uživatel>/denoise.git
+cd denoise
+./install.sh
+```
+
+`install.sh` dá `Denoise.app` do `~/Applications`. Appka se otevře v prohlížeči; malé okno s tlačítkem *Stop* ji vypne. Grafika se používá přes Metal (MPS), bez `torch.compile`, takže je to pomalejší než na NVIDIA.
 
 ### Windows (zkušebně, zatím nevyzkoušené)
 
@@ -104,10 +163,10 @@ uv run --python 3.12 --index https://download.pytorch.org/whl/cu132 --with "trit
 - **Z příkazové řádky**, bez okna:
 
 ```bash
-uv run denoise.py ~/Fotky/vecer -o ~/Fotky/vecer-dn --mix 0.9
+uv run denoise.py ~/Obrázky/vecer -o ~/Obrázky/denoised --mix 0.9
 ```
 
-  Volby: `--preset fast|balanced|best`, `--model models/…` (i `a.pth+b.pt` = průměr 70/30), `--tta 1|2|4`, `--mix 0..1` (síla), `--prec auto|fp16|fp32`, `--tile 1536`, `--quality 95`.
+  Výsledky jdou do `~/Obrázky/denoised/batch <datum čas>/` se stejnými podsložkami jako `vecer/`. Volby: `--preset fast|balanced|best` (jakýkoli režim z `models.json`), `--model models/…` (i `a.pth+b.pt` = směs), `--tta 1|2|4`, `--mix 0..1` (síla), `--prec auto|fp16|fp32`, `--tile 1536`, `--quality 95`.
 
 Server poslouchá jen na `127.0.0.1` a přijímá požadavky jen z vlastní stránky.
 
@@ -138,17 +197,33 @@ curl -L -o models/nagi_v2_l_ft2_final.pt \
 
 Stažením přijímáš podmínky [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/): výsledky ani model nepoužívej komerčně. Autor: uniuyuni.
 
-## Jak přidat další model
+## Pro profesionály: modely, režimy a ladění
 
-1. **Soubor s vahami** (`.pth`, `.pt` nebo `.safetensors`) dej do `models/`. Po restartu appky se objeví v nabídce.
+Všechno, co appka nabízí, je v jednom souboru [`models.json`](models.json); kód se měnit nemusí. Po úpravě appku restartuj.
+
+```json
+{
+  "presets": [
+    {"id": "fast", "model": "scunet_color_real_psnr.pth", "tta": 1,
+     "title": {"en": "Fast", "cs": "Rychlý"}, "note": {"cs": "Jen SCUNet."}},
+    {"id": "best", "model": "scunet_color_real_psnr.pth+nagi_v2_l_ft2_final.pt", "fallback": "scunet_color_real_psnr.pth", "tta": 4}
+  ],
+  "models": {
+    "scunet_color_real_psnr.pth+nagi_v2_l_ft2_final.pt": {"weight": 0.7, "title": "SCUNet + Nagi"},
+    "NAFNet-SIDD-width64.pth": {"title": "NAFNet", "note": {"cs": "Trénovaný na šum z mobilů (SIDD)."}}
+  }
+}
+```
+
+- **presets** jsou režimy v nabídce *Režim* a pro `--preset`, v tomto pořadí. `tta` = průměr z 1, 2 nebo 4 převrácených kopií. Režim, jehož soubory chybí, použije `fallback`, nebo se skryje.
+- **models** přidají souboru v `models/` název a popis (text jako jeden řetězec, nebo po jazycích: `en`, `fr`, `cs`, `ru`, `uk`; záloha je angličtina). Název `a+b` je **směs** dvou souborů; `weight` je podíl `a` (0–1, výchozí 0,7).
+- Proměnné prostředí: `DENOISE_COMPILE=0` vypne `torch.compile`, `TORCHINDUCTOR_CACHE_DIR` přesune mezipaměť zkompilovaných jader (výchozí `~/.cache/denoise/inductor`).
+
+### Jak přidat další model
+
+1. **Soubor s vahami** (`.pth`, `.pt` nebo `.safetensors`) dej do `models/`. Po restartu appky se objeví v nabídce; záznam v `models.json` je volitelný.
 2. Funguje každý model, který umí načíst [spandrel](https://github.com/chaiNNer-org/spandrel#model-architecture-support) a který bere **barevnou fotku v sRGB 0–1 a vrací stejně velkou**: např. SCUNet, NAFNet, KBNet, Uformer, SwinIR (seznam závisí na verzi spandrel). Pozor na modely trénované jen na umělý (gaussovský) šum: na fotky z fotoaparátu bývají horší.
-3. **Poznámku** k modelu (název a popis v nabídce) přidáš do slovníku `NOTES` v [`gui.py`](gui.py):
-
-   ```python
-   NOTES = {
-       "NAFNet-SIDD-width64.pth": ("NAFNet", "Trénovaný na šum z mobilů (SIDD). Rychlý, ale méně šetrný k detailu."),
-   }
-   ```
+3. Aby z něj byl režim, přidej ho do `presets` v `models.json`.
 
 4. **Model s jiným vstupem** (lineární světlo, mapa síly šumu, vlastní knihovna) potřebuje obal. Vzorem je třída `Nagi` v [`denoise.py`](denoise.py):
    - `infer(x, half, tile)` dostane tensor 1×3×H×W (sRGB 0–1, na CPU) a vrátí stejný.
@@ -163,9 +238,10 @@ Stažením přijímáš podmínky [CC BY-NC 4.0](https://creativecommons.org/lic
 |---|---|
 | `denoise.py` | Jádro: načtení fotek a RAW, dlaždice, modely, uložení. Funguje i samostatně z příkazové řádky. |
 | `gui.py` | Lokální server (jen standardní knihovna Pythonu). |
-| `index.html` | Celé uživatelské rozhraní, bez závislostí. |
-| `window.py`, `denoise-app.sh` | Nativní okno a spouštěč z plochy. |
-| `install.sh` | Stažení modelu a ikona. |
+| `index.html` | Celé uživatelské rozhraní včetně překladů, bez závislostí. |
+| `models.json` | Modely, směsi a režimy s texty v 5 jazycích. |
+| `window.py`, `denoise-app.sh` | Nativní okno (Linux) a spouštěč (Linux, macOS). |
+| `install.sh` | Stažení modelu, položka v nabídce (Linux) nebo `Denoise.app` (macOS). |
 | `install.ps1`, `Denoise.bat` | Totéž pro Windows. |
 | `test_denoise.py` | Samotest bez GPU: `uv run test_denoise.py`. |
 | `tools/` | Měření (rychlost podle síly, porovnání modelů, dlaždice, šum) a `screenshots.py`, který nafotí obrázky do `docs/`. |
@@ -174,9 +250,9 @@ Stažením přijímáš podmínky [CC BY-NC 4.0](https://creativecommons.org/lic
 
 - Model se poprvé pro každou velikost dlaždice a přesnost kompiluje (`torch.compile`), trvá to 2–10 minut. Pak je v `~/.cache/denoise/inductor` a start trvá jen ~15 s. Vypnutí: `DENOISE_COMPILE=0`, pak je výpočet asi o 40 % pomalejší.
 
-- Jen NVIDIA (CUDA). Na CPU by jedna fotka trvala minuty.
+- NVIDIA potřebuje GeForce řady RTX 20 nebo novější (CUDA 13 starší karty vypustila). Na Macu jen Apple Silicon. Na procesoru trvá jedna fotka minuty.
 - RAW se vyvolá jednoduše (vyvážení bílé z fotoaparátu, bez automatického zesvětlení), takže výsledek bývá tmavší. Do 16bit TIFF se nezapisuje EXIF.
-- Podpora Windows je nová a nevyzkoušená; macOS podporovaný není (nemá CUDA).
+- Podpora Windows a macOS je nová a nevyzkoušená.
 
 ## Licence
 

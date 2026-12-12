@@ -24,7 +24,9 @@ with tempfile.TemporaryDirectory() as d:
     icc = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
     img.save(d / "p.jpg", exif=exif.tobytes(), icc_profile=icc, quality=95)
 
-    dst, before, after = denoise.process(ID, d / "p.jpg", d)
+    o = d / "out"; o.mkdir()
+    dst, before, after = denoise.process(ID, d / "p.jpg", o)
+    assert dst == o / "p.jpg", dst                            # same name as the original
     assert before.shape == (60, 40, 3), before.shape          # rotation baked in -> previews upright
     out = Image.open(dst)
     assert out.size == (40, 60), out.size
@@ -33,14 +35,23 @@ with tempfile.TemporaryDirectory() as d:
     assert out.info.get("icc_profile") == icc                 # colour profile kept
 
     # never overwrite, also when 2 photos with the same name are saved at once (name is reserved up front)
-    dst2 = denoise.process(ID, d / "p.jpg", d)[0]
-    assert dst2.name == "p_denoise_2.jpg" and dst.exists(), dst2
+    dst2 = denoise.process(ID, d / "p.jpg", o)[0]
+    assert dst2.name == "p_2.jpg" and dst.exists(), dst2
     assert denoise.free_name(d, "q", ".jpg") != denoise.free_name(d, "q", ".jpg")
     assert denoise.run(None, before, float("nan")) is before
+    img.save(d / "C.JPG", quality=95); Image.new("RGB", (8, 8)).save(d / "n.png")
+    assert denoise.process(ID, d / "C.JPG", o)[0].name == "C.JPG"                       # extension case kept
+    pn = denoise.process(ID, d / "n.png", o)[0]; assert pn.name == "n.png" and Image.open(pn).format == "PNG"
 
-    # folder structure mirrored with _denoise, never escaping the output folder
-    assert denoise.subdir(d, "Výlet/den1") == d / "Výlet_denoise" / "den1_denoise"
-    assert denoise.subdir(d, "") == d and denoise.subdir(d, "/a/./b/") == d / "a_denoise" / "b_denoise"
+    # folder structure mirrored as is, inside one batch folder per run, never escaping the output folder
+    assert denoise.subdir(d, "Výlet/den1") == d / "Výlet" / "den1"
+    assert denoise.subdir(d, "") == d and denoise.subdir(d, "/a/./b/") == d / "a" / "b"
+    import datetime
+    assert denoise.batch_dir(d, datetime.datetime(2026, 12, 12, 23, 5)) == d / "batch 2026-12-12 23-05"
+    assert denoise.batch_dir(d, "batch 2026-12-12 23-05") == d / "batch 2026-12-12 23-05"
+    for bad in ("../x", "batch 2026-12-12 23:05", "batch x"):
+        try: denoise.batch_dir(d, bad); raise AssertionError(bad)
+        except ValueError: pass
     for bad in ("../x", "a/../../x"):
         try: denoise.subdir(d, bad); raise AssertionError(bad)
         except ValueError: pass
@@ -98,6 +109,23 @@ with tempfile.TemporaryDirectory() as d:
     assert denoise.presets() == {"fast": (denoise.DEFAULT_MODEL, 1), "best": (denoise.DEFAULT_MODEL, 4)}, denoise.presets()
     (denoise.MODELS / denoise.NAGI).touch()
     assert denoise.choices()[0] == denoise.BLEND and denoise.presets()["balanced"] == (denoise.BLEND, 1)
+
+    # models.json edited by hand: broken or odd files fall back or skip the bad entry, never crash the app
+    real_cfg = denoise.CONFIG
+    denoise.CONFIG = d / "models.json"
+    shipped = {"fast": (denoise.DEFAULT_MODEL, 1), "balanced": (denoise.BLEND, 1), "best": (denoise.BLEND, 4)}
+    for text in ("", "{", "[]", '{"presets": {}}', '{"models": []}'):
+        denoise.CONFIG.write_text(text)
+        assert denoise.presets() == shipped and denoise.choices()[0] == denoise.BLEND, (text, denoise.presets())
+    denoise.CONFIG.unlink()
+    assert denoise.presets() == shipped  # missing file: same modes as the shipped models.json
+    denoise.CONFIG.write_text('{"presets": ["x", {"id": 5, "model": "%s"}, {"id": "a", "model": 7, "fallback": "%s"},'
+                              ' {"id": "b", "model": "../%s"}, {"id": "c", "model": "%s", "tta": 3}],'
+                              ' "models": {"%s": "x", "%s": {"weight": "0.5"}}}' % ((denoise.DEFAULT_MODEL,) * 4 + (denoise.BLEND,) * 2))
+    assert denoise.presets() == {"a": (denoise.DEFAULT_MODEL, 1)}, denoise.presets()  # bad id, path, tta skipped
+    try: denoise.load_model(denoise.MODELS / denoise.BLEND); raise AssertionError("weight as text accepted")
+    except ValueError as e: assert "weight" in str(e)
+    denoise.CONFIG = real_cfg
     denoise.MODELS = real
 
 torch.autocast = real_autocast

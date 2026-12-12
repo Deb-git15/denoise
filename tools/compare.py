@@ -31,5 +31,5 @@ for w in WEIGHTS:
     s_mp = total / mps
     lines += [f"  celkem {total:.1f} s  |  odhad 24 MP: {s_mp * 24:.0f} s/fotka, 400 fotek: {s_mp * 24 * 400 / 60:.0f} min", ""]
     del model; torch.cuda.empty_cache()
-(out / "log.txt").write_text("\n".join(lines) + "\n")
+(out / "log.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
 print("\n".join(lines))

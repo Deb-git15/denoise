@@ -134,7 +134,7 @@ kbd{font:12px var(--mono);border:1px solid var(--line);border-radius:4px;backgro
     <small data-t="dropSmall"></small>
     <div class="btns"><button id="pickFiles" data-t="pickFiles"></button><button id="pickDir" data-t="pickDir"></button></div>
   </div>
-  <div class="sum" id="sum" hidden><span id="sumt"></span><span class="sp"></span><button id="clear" data-t="clear" data-tt="clearTitle"></button><button id="stop" data-t="stop"></button><button id="run" class="solid" data-t="run"></button></div>
+  <div class="sum" id="sum" hidden><span id="sumt"></span><span class="sp"></span><button id="openOut" data-t="openOut" hidden></button><button id="clear" data-t="clear" data-tt="clearTitle"></button><button id="stop" data-t="stop"></button><button id="run" class="solid" data-t="run"></button></div>
   <div class="prog" id="progw" hidden><i id="prog"></i></div>
   <input id="file" type="file" multiple hidden accept=".jpg,.jpeg,.png,.tif,.tiff,.arw,.dng,.nef,.cr2,.cr3">
   <!-- accept=inode/directory only tells window.py to open a folder dialog; browsers ignore it for webkitdirectory -->
@@ -193,11 +193,11 @@ kbd{font:12px var(--mono);border:1px solid var(--line);border-radius:4px;backgro
 const $=s=>document.querySelector(s), RAWRE=/\.(arw|dng|nef|cr2|cr3)$/i, OKRE=/\.(jpe?g|png|tiff?|arw|dng|nef|cr2|cr3)$/i;
 $('#theme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;localStorage.theme=t};
 const drop=$('#drop'), list=$('#list'), mix=$('#mix');
-let models=[], model='', vram=10, presets=[], tta=1;
+let models=[], model='', vram=10, device='cuda', presets=[], tta=1;
 /* ---- languages: first start asks in English, choice kept in localStorage.lang ---- */
 const LANGS={en:'English',fr:'Français',cs:'Čeština',ru:'Русский',uk:'Українська'};
 const L={
-en:{dropP:'Drop photos or whole folders here',dropSmall:'JPG, PNG, TIFF, ARW, DNG. Folders are scanned including subfolders. You can drop them anywhere in the window.',
+en:{openOut:'Open folder',estCpu:' No usable GPU found, so the app runs on the CPU: minutes per photo. NVIDIA needs an RTX 20 series or newer with driver 580+; a Mac needs Apple Silicon.',estOther:' Measured on an RTX 3080; on this computer it will be slower.',dropP:'Drop photos or whole folders here',dropSmall:'JPG, PNG, TIFF, ARW, DNG. Folders are scanned including subfolders. You can drop them anywhere in the window.',
  pickFiles:'Choose files',pickDir:'Choose folder',clear:'Clear queue',clearTitle:'Removes photos from the list, files on disk stay',stop:'Stop',run:'Start',
  preset:'Mode',strength:'Denoise strength',strengthHint:'Below 100 % some of the original grain comes back so the photo does not look plastic. Processing time does not depend on it.',
  tile:'Tile size',rec:'recommended',out:'Output folder',model:'Model',loading:'Loading…',prec:'Precision',
@@ -209,12 +209,8 @@ en:{dropP:'Drop photos or whole folders here',dropSmall:'JPG, PNG, TIFF, ARW, DN
  estLine:(s,t,g,v)=>`~${s} s per 24 MP, 400 photos ~${t}, VRAM ${g} of ${v} GB`,
  done:(d,t)=>`<b>${d}</b> / ${t} done`,errs:e=>` · <b>${e}</b> errors`,left:x=>` · about <b>${x}</b> left`,finishing:' · finishing photos in progress',waiting:q=>` · ${q} waiting to start`,finished:' · queue finished',
  stWait:'Waiting',stProc:'Processing',stDone:'Done',stErr:'Error',noResp:'server did not respond',fullTitle:'Full screen',viewFail:'Could not open the preview: ',loadFail:'Could not load the preview.',
- dec:'.',u:['h','min','s'],
- presets:{fast:['Fast','SCUNet only.'],balanced:['Balanced','SCUNet + Nagi. Best balance of quality and time.'],best:['Best quality','Adds 4 flipped copies and averages them. About 4× slower, only a small improvement.']},
- models:{blend:['SCUNet + Nagi','Both models averaged (70 % SCUNet, 30 % Nagi). Measured best: cleaner than Nagi, more natural texture than SCUNet alone. Nagi is licensed for personal use only (CC BY-NC 4.0).'],
-  scunet:['SCUNet','Reliable base. Clean, balanced result, does not invent detail. Fastest.'],
-  nagi:['Nagi Denoise V2-L','Trained on real camera noise. Keeps more detail in textures, weaker than SCUNet on heavy noise. Cleans colours on the CPU afterwards. Licensed for personal use only (CC BY-NC 4.0).']}},
-fr:{dropP:'Déposez ici des photos ou des dossiers entiers',dropSmall:'JPG, PNG, TIFF, ARW, DNG. Les dossiers sont parcourus avec leurs sous-dossiers. Vous pouvez les déposer n’importe où dans la fenêtre.',
+ dec:'.',u:['h','min','s']},
+fr:{openOut:'Ouvrir le dossier',estCpu:' Aucun GPU utilisable : l’application tourne sur le processeur, plusieurs minutes par photo. NVIDIA : RTX série 20 ou plus récente avec pilote 580+ ; Mac : Apple Silicon.',estOther:' Mesuré sur une RTX 3080 ; sur cet ordinateur ce sera plus lent.',dropP:'Déposez ici des photos ou des dossiers entiers',dropSmall:'JPG, PNG, TIFF, ARW, DNG. Les dossiers sont parcourus avec leurs sous-dossiers. Vous pouvez les déposer n’importe où dans la fenêtre.',
  pickFiles:'Choisir des fichiers',pickDir:'Choisir un dossier',clear:'Vider la file',clearTitle:'Retire les photos de la liste, les fichiers sur le disque restent',stop:'Arrêter',run:'Lancer',
  preset:'Mode',strength:'Force du débruitage',strengthHint:'En dessous de 100 %, une partie du grain d’origine revient pour que la photo ne paraisse pas plastique. Le temps de traitement n’en dépend pas.',
  tile:'Taille des tuiles',rec:'recommandé',out:'Dossier de sortie',model:'Modèle',loading:'Chargement…',prec:'Précision du calcul',
@@ -226,12 +222,8 @@ fr:{dropP:'Déposez ici des photos ou des dossiers entiers',dropSmall:'JPG, PNG,
  estLine:(s,t,g,v)=>`~${s} s pour 24 Mpx, 400 photos ~${t}, VRAM ${g} sur ${v} Go`,
  done:(d,t)=>`<b>${d}</b> / ${t} terminées`,errs:e=>` · <b>${e}</b> erreurs`,left:x=>` · reste environ <b>${x}</b>`,finishing:' · finalisation des photos en cours',waiting:q=>` · ${q} en attente`,finished:' · file terminée',
  stWait:'En attente',stProc:'En cours',stDone:'Terminé',stErr:'Erreur',noResp:'le serveur n’a pas répondu',fullTitle:'Plein écran',viewFail:'Impossible d’ouvrir l’aperçu : ',loadFail:'Impossible de charger l’aperçu.',
- dec:',',u:['h','min','s'],
- presets:{fast:['Rapide','SCUNet seul.'],balanced:['Équilibré','SCUNet + Nagi. Meilleur rapport qualité/temps.'],best:['Qualité maximale','Ajoute 4 copies retournées et en fait la moyenne. Environ 4× plus lent, gain minime.']},
- models:{blend:['SCUNet + Nagi','Les deux modèles en moyenne (70 % SCUNet, 30 % Nagi). Le meilleur mesuré : plus propre que Nagi, textures plus naturelles que SCUNet seul. Nagi est sous licence pour usage personnel uniquement (CC BY-NC 4.0).'],
-  scunet:['SCUNet','Base fiable. Résultat propre et équilibré, n’invente pas de détails. Le plus rapide.'],
-  nagi:['Nagi Denoise V2-L','Entraîné sur du vrai bruit d’appareil photo. Garde plus de détails dans les textures, plus faible que SCUNet sur un bruit fort. Nettoie ensuite les couleurs sur le processeur. Licence pour usage personnel uniquement (CC BY-NC 4.0).']}},
-cs:{dropP:'Přetáhni sem fotky nebo celé složky',dropSmall:'JPG, PNG, TIFF, ARW, DNG. Složky se projdou včetně podsložek. Pustit je můžeš kamkoli do okna.',
+ dec:',',u:['h','min','s']},
+cs:{openOut:'Otevřít složku',estCpu:' Nenašla se použitelná grafika, appka běží na procesoru: minuty na fotku. NVIDIA potřebuje řadu RTX 20 nebo novější s ovladačem 580+, Mac čip Apple Silicon.',estOther:' Změřeno na RTX 3080; na tomto počítači to bude pomalejší.',dropP:'Přetáhni sem fotky nebo celé složky',dropSmall:'JPG, PNG, TIFF, ARW, DNG. Složky se projdou včetně podsložek. Pustit je můžeš kamkoli do okna.',
  pickFiles:'Vybrat soubory',pickDir:'Vybrat složku',clear:'Vymazat frontu',clearTitle:'Odebere fotky ze seznamu, soubory na disku zůstanou',stop:'Zastavit',run:'Spustit',
  preset:'Režim',strength:'Síla odšumění',strengthHint:'Pod 100 % se část původního zrna vrátí, aby fotka nevypadala plasticky. Čas zpracování na tom nezávisí.',
  tile:'Velikost dlaždice',rec:'doporučeno',out:'Výstupní složka',model:'Model',loading:'Načítám…',prec:'Přesnost výpočtu',
@@ -243,12 +235,8 @@ cs:{dropP:'Přetáhni sem fotky nebo celé složky',dropSmall:'JPG, PNG, TIFF, A
  estLine:(s,t,g,v)=>`~${s} s na 24 MP, 400 fotek ~${t}, VRAM ${g} z ${v} GB`,
  done:(d,t)=>`<b>${d}</b> / ${t} hotovo`,errs:e=>` · <b>${e}</b> chyb`,left:x=>` · zbývá asi <b>${x}</b>`,finishing:' · dokončuji rozpracované',waiting:q=>` · ${q} čeká na spuštění`,finished:' · fronta dokončena',
  stWait:'Čeká',stProc:'Zpracovává se',stDone:'Hotovo',stErr:'Chyba',noResp:'server neodpověděl',fullTitle:'Na celou obrazovku',viewFail:'Náhled se nepodařilo otevřít: ',loadFail:'Náhled se nepodařilo načíst.',
- dec:',',u:['h','min','s'],
- presets:{fast:['Rychlý','Jen SCUNet.'],balanced:['Vyvážený','SCUNet + Nagi. Nejlepší poměr kvality a času.'],best:['Nejvyšší kvalita','Navíc 4× převrácená fotka a průměr. Asi 4× pomalejší, zlepšení je jen malé.']},
- models:{blend:['SCUNet + Nagi','Oba modely a jejich průměr (70 % SCUNet, 30 % Nagi). Měřeně nejlepší: čistší než Nagi, přirozenější textury než samotný SCUNet. Nagi má licenci jen pro osobní použití (CC BY-NC 4.0).'],
-  scunet:['SCUNet','Spolehlivý základ. Čistý, vyvážený výsledek, nevymýšlí detail. Nejrychlejší.'],
-  nagi:['Nagi Denoise V2-L','Trénovaný na skutečný šum z foťáků. Na strukturách nechá víc detailu, na velkém šumu je slabší než SCUNet. Po výpočtu ještě čistí barvy na procesoru. Licence jen pro osobní použití (CC BY-NC 4.0).']}},
-ru:{dropP:'Перетащите сюда фото или целые папки',dropSmall:'JPG, PNG, TIFF, ARW, DNG. Папки просматриваются вместе с подпапками. Бросать можно в любое место окна.',
+ dec:',',u:['h','min','s']},
+ru:{openOut:'Открыть папку',estCpu:' Подходящая видеокарта не найдена, приложение работает на процессоре: минуты на фото. NVIDIA: RTX 20-й серии или новее с драйвером 580+; Mac: Apple Silicon.',estOther:' Измерено на RTX 3080; на этом компьютере будет медленнее.',dropP:'Перетащите сюда фото или целые папки',dropSmall:'JPG, PNG, TIFF, ARW, DNG. Папки просматриваются вместе с подпапками. Бросать можно в любое место окна.',
  pickFiles:'Выбрать файлы',pickDir:'Выбрать папку',clear:'Очистить очередь',clearTitle:'Убирает фото из списка, файлы на диске остаются',stop:'Остановить',run:'Запустить',
  preset:'Режим',strength:'Сила шумоподавления',strengthHint:'Ниже 100 % часть исходного зерна возвращается, чтобы фото не выглядело пластиковым. На время обработки это не влияет.',
  tile:'Размер плитки',rec:'рекомендуется',out:'Папка для результатов',model:'Модель',loading:'Загрузка…',prec:'Точность вычислений',
@@ -260,12 +248,8 @@ ru:{dropP:'Перетащите сюда фото или целые папки',
  estLine:(s,t,g,v)=>`~${s} с на 24 Мп, 400 фото ~${t}, видеопамять ${g} из ${v} ГБ`,
  done:(d,t)=>`<b>${d}</b> / ${t} готово`,errs:e=>` · ошибок: <b>${e}</b>`,left:x=>` · осталось около <b>${x}</b>`,finishing:' · завершаю начатые',waiting:q=>` · ожидают запуска: ${q}`,finished:' · очередь завершена',
  stWait:'Ожидает',stProc:'Обработка',stDone:'Готово',stErr:'Ошибка',noResp:'сервер не ответил',fullTitle:'Во весь экран',viewFail:'Не удалось открыть просмотр: ',loadFail:'Не удалось загрузить просмотр.',
- dec:',',u:['ч','мин','с'],
- presets:{fast:['Быстрый','Только SCUNet.'],balanced:['Сбалансированный','SCUNet + Nagi. Лучшее соотношение качества и времени.'],best:['Максимальное качество','Дополнительно 4 отражённые копии и их усреднение. Примерно в 4× медленнее, улучшение небольшое.']},
- models:{blend:['SCUNet + Nagi','Обе модели и их среднее (70 % SCUNet, 30 % Nagi). Лучшая по замерам: чище, чем Nagi, текстуры естественнее, чем у одного SCUNet. Лицензия Nagi только для личного использования (CC BY-NC 4.0).'],
-  scunet:['SCUNet','Надёжная основа. Чистый, сбалансированный результат, не выдумывает детали. Самая быстрая.'],
-  nagi:['Nagi Denoise V2-L','Обучена на реальном шуме фотокамер. Сохраняет больше деталей в текстурах, на сильном шуме слабее SCUNet. После расчёта ещё чистит цвета на процессоре. Лицензия только для личного использования (CC BY-NC 4.0).']}},
-uk:{dropP:'Перетягніть сюди фото або цілі теки',dropSmall:'JPG, PNG, TIFF, ARW, DNG. Теки переглядаються разом із підтеками. Кидати можна будь-куди у вікно.',
+ dec:',',u:['ч','мин','с']},
+uk:{openOut:'Відкрити теку',estCpu:' Придатної відеокарти не знайдено, застосунок працює на процесорі: хвилини на фото. NVIDIA: RTX 20-ї серії або новіша з драйвером 580+; Mac: Apple Silicon.',estOther:' Виміряно на RTX 3080; на цьому комп’ютері буде повільніше.',dropP:'Перетягніть сюди фото або цілі теки',dropSmall:'JPG, PNG, TIFF, ARW, DNG. Теки переглядаються разом із підтеками. Кидати можна будь-куди у вікно.',
  pickFiles:'Вибрати файли',pickDir:'Вибрати теку',clear:'Очистити чергу',clearTitle:'Прибирає фото зі списку, файли на диску залишаються',stop:'Зупинити',run:'Запустити',
  preset:'Режим',strength:'Сила шумозаглушення',strengthHint:'Нижче 100 % частина початкового зерна повертається, щоб фото не виглядало пластиковим. На час обробки це не впливає.',
  tile:'Розмір плитки',rec:'рекомендовано',out:'Тека для результатів',model:'Модель',loading:'Завантаження…',prec:'Точність обчислень',
@@ -277,14 +261,11 @@ uk:{dropP:'Перетягніть сюди фото або цілі теки',dr
  estLine:(s,t,g,v)=>`~${s} с на 24 Мп, 400 фото ~${t}, відеопам’ять ${g} з ${v} ГБ`,
  done:(d,t)=>`<b>${d}</b> / ${t} готово`,errs:e=>` · помилок: <b>${e}</b>`,left:x=>` · залишилось близько <b>${x}</b>`,finishing:' · завершую розпочаті',waiting:q=>` · чекають запуску: ${q}`,finished:' · черга завершена',
  stWait:'Чекає',stProc:'Обробка',stDone:'Готово',stErr:'Помилка',noResp:'сервер не відповів',fullTitle:'На весь екран',viewFail:'Не вдалося відкрити перегляд: ',loadFail:'Не вдалося завантажити перегляд.',
- dec:',',u:['год','хв','с'],
- presets:{fast:['Швидкий','Лише SCUNet.'],balanced:['Збалансований','SCUNet + Nagi. Найкраще співвідношення якості та часу.'],best:['Максимальна якість','Додатково 4 віддзеркалені копії та їх усереднення. Приблизно в 4× повільніше, покращення невелике.']},
- models:{blend:['SCUNet + Nagi','Обидві моделі та їх середнє (70 % SCUNet, 30 % Nagi). Найкраща за вимірами: чистіша за Nagi, текстури природніші, ніж в одного SCUNet. Ліцензія Nagi лише для особистого використання (CC BY-NC 4.0).'],
-  scunet:['SCUNet','Надійна основа. Чистий, збалансований результат, не вигадує деталей. Найшвидша.'],
-  nagi:['Nagi Denoise V2-L','Навчена на справжньому шумі фотокамер. Зберігає більше деталей у текстурах, на сильному шумі слабша за SCUNet. Після обчислення ще чистить кольори на процесорі. Ліцензія лише для особистого використання (CC BY-NC 4.0).']}}};
+ dec:',',u:['год','хв','с']}};
 let lang=L[localStorage.lang]?localStorage.lang:'en';
 const T=(k,...a)=>{const v=L[lang][k]??L.en[k];return typeof v==='function'?v(...a):v};
-const mkey=f=>f.includes('+')?'blend':f.startsWith('nagi')?'nagi':f.startsWith('scunet')?'scunet':null;  // model file -> translation / estimate key
+const loc=v=>v==null?'':typeof v==='string'?v:(v[lang]??v.en??Object.values(v)[0]??'');  // models.json text: one string or {en, fr, cs, ru, uk}
+const mkey=f=>f.includes('+')?'blend':f.startsWith('nagi')?'nagi':f.startsWith('scunet')?'scunet':null;  // model file -> measured estimate (EST)
 function applyLang(){
   document.documentElement.lang=lang;
   for(const e of document.querySelectorAll('[data-t]')) e.textContent=T(e.dataset.t);
@@ -301,25 +282,25 @@ function setLang(k){lang=localStorage.lang=k; applyLang(); if(presets.length){fi
 $('#lang').onchange=e=>setLang(e.target.value);
 $('#langPick').hidden=!!localStorage.lang;
 applyLang();
-fetch('/api/config').then(r=>r.json()).then(c=>{$('#out').value=c.out; models=c.models; vram=c.vram; presets=c.presets;
+fetch('/api/config').then(r=>r.json()).then(c=>{$('#out').value=c.out; models=c.models; vram=c.vram; device=c.device||'cuda'; presets=c.presets;
   $('#tile').value=localStorage.tile||c.tile;
   fillPresets();
   model=(models.find(m=>m.file===localStorage.model)||models[0]||{}).file||'';
   const saved=localStorage.preset;
   setPreset(saved==='custom'||presets.some(p=>p.id===saved)?saved:(presets.find(p=>p.id==='balanced')||presets[0]||{}).id)});
 function fillPresets(){const s=$('#preset'), v=s.value; s.innerHTML='';
-  for(const p of presets) s.add(new Option((L[lang].presets[p.id]||[p.title])[0],p.id));
+  for(const p of presets) s.add(new Option(loc(p.title)||p.id,p.id));
   s.add(new Option(T('custom'),'custom')); s.value=v}
 function setPreset(id){  // a preset picks model + flip averaging; touching model or precision by hand switches to custom
   const p=presets.find(x=>x.id===id);
   if(p){model=p.model; tta=p.tta; $('#prec').value=localStorage.prec='auto'} else tta=1;
   $('#preset').value=p?id:'custom'; localStorage.preset=$('#preset').value; localStorage.model=model;
-  $('#presetNote').textContent=p?(L[lang].presets[p.id]||[,p.note])[1]:T('customNote');
+  $('#presetNote').textContent=p?loc(p.note):T('customNote');
   renderModels();
 }
 $('#preset').onchange=e=>setPreset(e.target.value);
 function renderModels(){
-  const tr=m=>L[lang].models[mkey(m.file)]||[m.title,m.note], cur=models.find(m=>m.file===model), ct=cur?tr(cur):[T('noModel'),''];
+  const tr=m=>[loc(m.title)||m.file.replace(/\.[^.]+$/,''),loc(m.note)], cur=models.find(m=>m.file===model), ct=cur?tr(cur):[T('noModel'),''];
   $('#modelName').textContent=ct[0]; $('#modelNote').textContent=ct[1]; tileEst();
   const ML=$('#modelList'); ML.innerHTML='';
   for(const m of models){
@@ -347,7 +328,7 @@ function tileEst(){
     const tight=e[1]+1>vram*.9?T('tight'):'';
     const s=Math.round(e[0]*tta*10)/10;  // flip averaging = that many passes
     return lbl+T('estLine',n(s),fmt(s*400),n(e[1]),n(vram))+note+tight};
-  $('#tileEst').textContent=p==='auto'?one('fp16','JPG: ')+'. RAW: '+one('fp32','')+'.':one(p,'')+'.';
+  $('#tileEst').textContent=(p==='auto'?one('fp16','JPG: ')+'. RAW: '+one('fp32','')+'.':one(p,'')+'.')+(device==='cuda'?'':T(device==='cpu'?'estCpu':'estOther'));
 }
 mix.oninput=()=>$('#mixv').textContent=mix.value+' %';
 
@@ -378,12 +359,16 @@ addEventListener('drop',async e=>{e.preventDefault();dragDepth=0;drop.classList.
   add(out)});
 
 /* ---- queue ---- */
-const items=[]; const queue=[]; let busy=0, active=null, t0=0, n0=0, stopped=false;  // busy = photos in flight; t0/n0 = start of this run, for the ETA
+const items=[]; const queue=[]; let batch='', busy=0, active=null, t0=0, n0=0, stopped=false;  // busy = photos in flight; t0/n0 = start of this run, for the ETA
 const kind=n=>{const e=n.split('.').pop().toUpperCase();return {JPEG:'JPG',TIFF:'TIF'}[e]||e};
 function add(files){
-  const key=f=>(f.rel?f.rel+'/':'')+f.name;  // f.rel = source subfolder, mirrored in the output as *_denoise
+  const key=f=>(f.rel?f.rel+'/':'')+f.name;  // f.rel = source subfolder, mirrored inside the batch folder
   files=files.filter(f=>OKRE.test(f.name)).sort((a,b)=>key(a).localeCompare(key(b),undefined,{numeric:true}));
   if(!files.length) return;
+  // one dropped folder: its contents go straight into the batch folder (batch …/subfolders + photos), not batch …/folder/…
+  const fresh=!queue.length&&!busy, root=f=>(f.rel||'').split('/')[0], r0=root(files[0]);
+  if(fresh) batch='';  // photos added after a finished run start a new batch folder
+  if(fresh&&r0&&files.every(f=>root(f)===r0)) for(const f of files) f.rel=f.rel.split('/').slice(1).join('/');  // added mid-run: keep the folder, no merging
   if(!items.length) list.innerHTML='';
   for(const f of files){
     const raw=RAWRE.test(f.name), el=document.createElement('div'); el.className='item';
@@ -395,9 +380,10 @@ function add(files){
   summary();  // no auto start: the user presses Start
 }
 $('#run').onclick=()=>pump();
+$('#openOut').onclick=()=>fetch('/api/open',{method:'POST'});
 $('#stop').onclick=()=>{stopped=true;summary()};  // pause: photos in flight finish, the rest keeps waiting
 $('#clear').onclick=()=>{  // drop everything not in flight from the list (outputs on disk stay)
-  queue.length=0;
+  queue.length=0; batch='';
   for(const it of items.filter(i=>!i.busy)){it.el.remove(); items.splice(items.indexOf(it),1)}
   if(active&&!items.includes(active)){active=null;$('#top').classList.remove('on');$('#top').innerHTML='';drop.classList.remove('small')}
   if(!items.length){list.innerHTML=`<p class="empty" data-t="empty">${T('empty')}</p>`;$('#sum').hidden=$('#progw').hidden=true}else summary();
@@ -408,11 +394,15 @@ function summary(){
   const finished=done+err, left=queue.length+busy, running=busy&&!stopped, per=done+err>n0?(performance.now()-t0)/1000/(done+err-n0):0;  // real throughput (2 photos overlap)
   $('#sum').hidden=$('#progw').hidden=false;
   $('#sumt').innerHTML=T('done',done,total)+(err?T('errs',err):'')+(running?(per?T('left',fmt(left*per)):''):busy?T('finishing'):queue.length?T('waiting',queue.length):T('finished'));
+  if(!running&&!busy&&!queue.length&&batch) $('#sumt').innerHTML+=' · '+batch;  // where this run was saved
+  $('#openOut').hidden=running||busy||!done;
   $('#run').disabled=!queue.length||running; $('#stop').disabled=!running; $('#clear').disabled=items.every(i=>i.busy);
   $('#prog').style.transform=`scaleX(${finished/total})`;
 }
 function pump(){  // 2 at once: while one is on the GPU the server reads/saves the other (GPU itself is still one at a time)
   if(!busy){t0=performance.now(); n0=items.filter(i=>i.id||i.err).length}
+  if(!batch){const d=new Date(),p=n=>String(n).padStart(2,'0');  // local time; same format as denoise.BATCH_FMT
+    batch=`batch ${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}-${p(d.getMinutes())}`}
   stopped=false;
   while(busy<2&&queue.length) worker();
 }
@@ -422,7 +412,7 @@ async function worker(){
     const it=queue.shift(); it.busy=true; const st=it.el.querySelector('.st'); st.className='tag st'; st.dataset.t='stProc'; st.textContent=T('stProc'); summary();
     const t=performance.now();
     try{
-      const q=new URLSearchParams({name:it.f.name,rel:it.f.rel||'',mix:mix.value/100,out:$('#out').value,model,prec:$('#prec').value,tile:$('#tile').value,tta});
+      const q=new URLSearchParams({name:it.f.name,rel:it.f.rel||'',mix:mix.value/100,out:$('#out').value,model,prec:$('#prec').value,tile:$('#tile').value,tta,batch});
       const r=await fetch('/api/process?'+q,{method:'POST',body:it.f});
       const d=await r.json().catch(()=>({error:T('noResp')+' ('+r.status+')'})); if(!r.ok||d.error) throw new Error(d.error||r.status);
       it.id=d.id; it.dst=d.out; it.secs=d.secs??(performance.now()-t)/1000;

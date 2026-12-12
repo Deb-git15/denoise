@@ -2,7 +2,7 @@
 
 **English** · [Čeština](README.cs.md)
 
-Local AI photo denoising for Linux (and, experimentally, Windows) with an NVIDIA GPU. Drop in photos or whole folders, the app runs them through a model and saves the results next to the originals in their own folder. Nothing is sent to the internet.
+Local AI photo denoising for Linux, Windows and macOS (Apple Silicon), on your own GPU. Drop in photos or whole folders, the app runs them through a model and saves the results in a new folder with the same structure. Nothing is sent to the internet.
 
 The interface is in English, French, Czech, Russian and Ukrainian. The app asks for the language on first start; you can change it later in the settings.
 
@@ -12,8 +12,17 @@ The interface is in English, French, Czech, Russian and Ukrainian. The app asks 
 
 ## Features
 
-- **JPG, PNG, TIFF and RAW** (ARW, DNG, NEF, CR2, CR3). JPG stays JPG with its EXIF and colour profile; RAW and TIFF are saved as 16-bit TIFF.
-- **Batches of hundreds of photos**: whole folders including subfolders, a queue with a time estimate, stop at any time. Originals are never overwritten (`photo_denoise.jpg`, `photo_denoise_2.jpg`, …). Folders keep their structure: `Trip/day1/photo.jpg` → `output/Trip_denoise/day1_denoise/photo_denoise.jpg`.
+- **JPG, PNG, TIFF and RAW** (ARW, DNG, NEF, CR2, CR3). Every file keeps its name, extension and format (JPG with its EXIF and colour profile); RAW, which can't be written back, becomes a 16-bit TIFF.
+- **Batches of hundreds of photos**: whole folders including subfolders, a queue with a time estimate, stop and continue at any time. Every run gets its own folder with the same structure as the source, so originals are never touched:
+
+  ```
+  Trip/                      Pictures/denoised/batch 2026-12-12 23-15/
+  ├── day1/photo1.JPG   →    ├── day1/photo1.JPG
+  ├── day2/photo2.ARW        ├── day2/photo2.tif
+  └── photo3.JPG             └── photo3.JPG
+  ```
+
+  When the queue is done, *Open folder* shows the result in your file manager.
 - **Before/after comparison** with a slider, and a full-screen viewer that zooms down to single pixels.
 - **Denoise strength** 0–100 %: below 100 % some of the original grain comes back so the photo does not look plastic.
 - **Three modes**: *Fast* (SCUNet), *Balanced* (SCUNet and Nagi averaged, measured best) and *Best quality* (also averages 4 flipped copies of the photo). Without the Nagi weights you get Fast and Best quality.
@@ -44,39 +53,89 @@ A GPU with 6 GB of memory handles smaller tiles (768–1024 px), only a little s
 
 ## Quality
 
-PSNR in dB, higher = closer to the clean photo. Measured with `tools/kvalita.py` through the same code path as the app:
+How much of the noise is gone compared with the noisy photo; in brackets PSNR in dB (higher = closer to the clean photo). Measured through the same code path as the app (`tools/kvalita.py`):
 
 | | PolyU (100 crops) | Nam (25 crops) | a6400, ISO 16000 |
 |---|---|---|---|
-| no denoising | 35.97 | 37.06 | 27.71 |
-| SCUNet | 38.03 | 42.50 | 32.50 |
-| Nagi | 39.81 | 40.20 | 30.33 |
-| **SCUNet + Nagi (70/30)** | **39.19** | **43.19** | **32.99** |
+| no denoising | 0 % (35.97) | 0 % (37.06) | 0 % (27.71) |
+| SCUNet | 21 % (38.03) | 47 % (42.50) | 42 % (32.50) |
+| Nagi | 36 % (39.81) | 30 % (40.20) | 26 % (30.33) |
+| **SCUNet + Nagi (70/30)** | **31 % (39.19)** | **51 % (43.19)** | **46 % (33.00)** |
 
 - **PolyU** and **Nam** are noisy/clean photo pairs from real cameras. Nagi was trained on PolyU, which is why it scores best there.
 - **a6400 ISO 16000** is two shots from a tripod. There is no clean photo; the error is estimated from the difference of the two noises (Noise2Noise).
-- Averaging two different models cancels part of each one's errors. A third model (Restormer, MIRNet v2, NAFNet, SCUNet GAN) added no more than 0.05 dB.
-- On their own these scored below SCUNet: Restormer, MIRNet v2, NAFNet (trained on phone noise, SIDD) and RealPLKSR DeNoise.
+- Averaging two different models cancels part of each one's errors.
 - Averaging flipped copies (Best quality mode) adds only ~0.05 dB. fp32 over fp16 adds nothing measurable.
+
+### All models tested
+
+15 models on the same data (December 2026). Time = one 24 MP photo on an RTX 3080 without `torch.compile`; the app compiles the model and is up to 4× faster.
+
+| Model | PolyU | Nam | a6400, ISO 16000 | Time |
+|---|---|---|---|---|
+| **SCUNet + Nagi (70/30)** | **31 % (39.19)** | **51 % (43.19)** | **46 % (33.00)** | 22 s |
+| SCUNet | 21 % (38.03) | 47 % (42.50) | 42 % (32.50) | 6 s |
+| SCUNet GAN | 12 % (37.09) | 32 % (40.38) | 41 % (32.27) | 6 s |
+| MIRNet v2 | 15 % (37.39) | 25 % (39.57) | 34 % (31.34) | 35 s |
+| NAFNet-32 (SIDD) | 13 % (37.13) | 28 % (39.88) | 33 % (31.15) | 4 s |
+| Uformer-16 (SIDD) | 17 % (37.61) | 31 % (40.29) | 27 % (30.47) | 4 s |
+| MPRNet (SIDD) | 16 % (37.47) | 27 % (39.76) | 27 % (30.47) | 21 s |
+| Nagi | 36 % (39.81) | 30 % (40.20) | 26 % (30.33) | 15 s |
+| Uformer-B (SIDD) | 16 % (37.44) | 27 % (39.77) | 25 % (30.18) | 9 s |
+| Restormer | 17 % (37.63) | 32 % (40.43) | 22 % (29.86) | 28 s |
+| RealPLKSR DeNoise | worse (29.78) | worse (30.22) | 27 % (30.39) | 21 s |
+| NIND UtNet | 0 % (36.01) | 13 % (38.28) | 2 % (27.91) | 2 s |
+| PromptIR | worse (29.96) | worse (31.27) | worse (27.24) | 24 s |
+| NAFNet-64 (SIDD) | 1 % (36.04) | 21 % (39.09) | breaks in fp16 | 9 s |
+| DRUNet | 5 % (36.39) | 10 % (37.98) | — | — |
+| RAM | 7 % (36.61) | 14 % (38.34) | — | — |
+
+- None of them beats SCUNet + Nagi. Models trained on phone noise (SIDD: NAFNet, Uformer, MPRNet) or on synthetic noise (DRUNet, RAM, PromptIR) do worse on camera photos; PromptIR and RealPLKSR even score below the untouched photo.
+- A third model in the blend (Uformer, MPRNet, NAFNet, SCUNet GAN, NIND) adds at most 0.15 dB (about 1 %), not worth the extra time.
+- SCUNet + NAFNet-32 would be the best pair on the a6400 photo (48 %), but NAFNet overflows in fp16: the 64-wide version wipes out whole areas of the photo. So it is not used.
+- DRUNet and RAM need the noise level as an input; it was estimated from each photo and tuned for the best score.
 
 ## Installation
 
-You need:
+| | GPU | Notes |
+|---|---|---|
+| **Linux** (Arch, CachyOS, Ubuntu, Debian, Fedora, openSUSE, …) | NVIDIA GeForce RTX 20 series or newer, driver 580+ | tested on CachyOS + RTX 3080 |
+| **Windows 10/11** | the same | experimental, not tested yet |
+| **macOS 12.3+** | Apple Silicon (M1 or newer) | experimental, not tested yet; slower than NVIDIA, no Intel Macs |
 
-- Linux, an NVIDIA GPU with its driver (CUDA), at least 4 GB VRAM
-- [uv](https://docs.astral.sh/uv/getting-started/installation/) (downloads Python and the libraries itself; the first run takes a few minutes)
-- for the native window: GTK4 + WebKitGTK 6 and PyGObject. Without them the app opens in your browser.
-  - Arch / CachyOS: `sudo pacman -S webkitgtk-6.0 python-gobject zenity`
-  - Fedora: `sudo dnf install webkitgtk6.0 python3-gobject zenity`
-  - Ubuntu 24.04+: `sudo apt install gir1.2-webkit-6.0 python3-gi zenity`
+At least 4 GB of GPU memory. Without a usable GPU the app still runs on the CPU, but takes minutes per photo; it says so in the settings.
+
+### Linux
+
+You need [uv](https://docs.astral.sh/uv/getting-started/installation/) (it downloads Python and the libraries itself; the first run takes a few minutes) and, for the native window, GTK4 + WebKitGTK 6 and PyGObject. Without them the app opens in your browser.
+
+| Distribution | Window packages (optional) |
+|---|---|
+| Arch / CachyOS / Manjaro | `sudo pacman -S webkitgtk-6.0 python-gobject zenity` |
+| Ubuntu 24.04+ / Debian 13+ | `sudo apt install gir1.2-webkit-6.0 python3-gi zenity` |
+| Fedora | `sudo dnf install webkitgtk6.0 python3-gobject zenity` |
 
 ```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
 git clone https://github.com/<user>/denoise.git
 cd denoise
 ./install.sh
 ```
 
-`install.sh` downloads the SCUNet model (72 MB) into `models/` and adds Denoise to the application menu and the desktop.
+`install.sh` downloads the SCUNet model (72 MB) into `models/` and adds Denoise to the application menu and the desktop. Check your NVIDIA driver with `nvidia-smi`: it must show version 580 or newer (CUDA 13).
+
+### macOS (experimental, not tested yet)
+
+Apple Silicon (M1 or newer), macOS 12.3 or newer:
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+git clone https://github.com/<user>/denoise.git
+cd denoise
+./install.sh
+```
+
+`install.sh` puts `Denoise.app` into `~/Applications`. It opens the app in your browser; a small window with *Stop* quits it. The GPU is used through Metal (MPS), without `torch.compile`, so it is slower than on NVIDIA.
 
 ### Windows (experimental, not tested yet)
 
@@ -104,10 +163,10 @@ uv run --python 3.12 --index https://download.pytorch.org/whl/cu132 --with "trit
 - **From the command line**, without a window:
 
 ```bash
-uv run denoise.py ~/Pictures/evening -o ~/Pictures/evening-dn --mix 0.9
+uv run denoise.py ~/Pictures/evening -o ~/Pictures/denoised --mix 0.9
 ```
 
-  Options: `--preset fast|balanced|best`, `--model models/…` (also `a.pth+b.pt` = 70/30 average), `--tta 1|2|4`, `--mix 0..1` (strength), `--prec auto|fp16|fp32`, `--tile 1536`, `--quality 95`.
+  The results go to `~/Pictures/denoised/batch <date time>/` with the same subfolders as `evening/`. Options: `--preset fast|balanced|best` (any mode from `models.json`), `--model models/…` (also `a.pth+b.pt` = blend), `--tta 1|2|4`, `--mix 0..1` (strength), `--prec auto|fp16|fp32`, `--tile 1536`, `--quality 95`.
 
 The server listens on `127.0.0.1` only and accepts requests only from its own page.
 
@@ -139,17 +198,33 @@ curl -L -o models/nagi_v2_l_ft2_final.pt \
 
 By downloading you accept the [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) terms: do not use the model or its results commercially. Author: uniuyuni.
 
-## Adding another model
+## For professionals: models, modes and tuning
 
-1. Put the **weights file** (`.pth`, `.pt` or `.safetensors`) into `models/`. It shows up in the picker after restarting the app.
+Everything the app offers is set in one file, [`models.json`](models.json); no code changes needed. Restart the app after editing.
+
+```json
+{
+  "presets": [
+    {"id": "fast", "model": "scunet_color_real_psnr.pth", "tta": 1,
+     "title": {"en": "Fast", "cs": "Rychlý"}, "note": {"en": "SCUNet only."}},
+    {"id": "best", "model": "scunet_color_real_psnr.pth+nagi_v2_l_ft2_final.pt", "fallback": "scunet_color_real_psnr.pth", "tta": 4}
+  ],
+  "models": {
+    "scunet_color_real_psnr.pth+nagi_v2_l_ft2_final.pt": {"weight": 0.7, "title": "SCUNet + Nagi"},
+    "NAFNet-SIDD-width64.pth": {"title": "NAFNet", "note": {"en": "Trained on phone noise (SIDD)."}}
+  }
+}
+```
+
+- **presets** are the modes in the *Mode* menu and for `--preset`, in this order. `tta` = 1, 2 or 4 flipped copies averaged. A mode whose model files are missing uses `fallback`, or is hidden.
+- **models** add a title and a note to a file in `models/` (text as one string, or per language: `en`, `fr`, `cs`, `ru`, `uk`; English is the fallback). A name `a+b` is a **blend** of two files; `weight` is the share of `a` (0–1, default 0.7).
+- Environment variables: `DENOISE_COMPILE=0` turns off `torch.compile`, `TORCHINDUCTOR_CACHE_DIR` moves the compiled-kernel cache (default `~/.cache/denoise/inductor`).
+
+### Adding another model
+
+1. Put the **weights file** (`.pth`, `.pt` or `.safetensors`) into `models/`. It shows up in the picker after restarting the app; an entry in `models.json` is optional.
 2. Any model that [spandrel](https://github.com/chaiNNer-org/spandrel#model-architecture-support) can load and that takes **a colour sRGB 0–1 photo and returns one of the same size** works: e.g. SCUNet, NAFNet, KBNet, Uformer, SwinIR (the list depends on the spandrel version). Beware of models trained only on synthetic (Gaussian) noise: they tend to do worse on camera photos.
-3. Add a **note** for the model (name and description in the picker) to the `NOTES` dictionary in [`gui.py`](gui.py), and translations to `models` in `L` in [`index.html`](index.html):
-
-   ```python
-   NOTES = {
-       "NAFNet-SIDD-width64.pth": ("NAFNet", "Trained on phone noise (SIDD). Fast, but less gentle on detail."),
-   }
-   ```
+3. To make it a mode, add it to `presets` in `models.json`.
 
 4. A **model with a different input** (linear light, a noise-level map, its own library) needs a wrapper. Use the `Nagi` class in [`denoise.py`](denoise.py) as the template:
    - `infer(x, half, tile)` gets a 1×3×H×W tensor (sRGB 0–1, on the CPU) and returns the same.
@@ -165,8 +240,9 @@ By downloading you accept the [CC BY-NC 4.0](https://creativecommons.org/license
 | `denoise.py` | Core: loading photos and RAW, tiles, models, saving. Also works on its own from the command line. |
 | `gui.py` | Local server (Python standard library only). |
 | `index.html` | The whole user interface including translations, no dependencies. |
-| `window.py`, `denoise-app.sh` | Native window and desktop launcher. |
-| `install.sh` | Model download and icon. |
+| `models.json` | Models, blends and modes with their texts in 5 languages. |
+| `window.py`, `denoise-app.sh` | Native window (Linux) and launcher (Linux, macOS). |
+| `install.sh` | Model download, menu entry (Linux) or `Denoise.app` (macOS). |
 | `install.ps1`, `Denoise.bat` | The same for Windows. |
 | `test_denoise.py` | Self-test without a GPU: `uv run test_denoise.py`. |
 | `tools/` | Measurements (speed by strength, model comparison, tiles, noise; output in Czech) and `screenshots.py`, which renders the images in `docs/`. |
@@ -174,9 +250,9 @@ By downloading you accept the [CC BY-NC 4.0](https://creativecommons.org/license
 ## Limitations
 
 - The first time, the model is compiled (`torch.compile`) for each tile size and precision, which takes 2–10 minutes. After that it is cached in `~/.cache/denoise/inductor` and start-up takes only ~15 s. To disable: `DENOISE_COMPILE=0`, processing is then about 40 % slower.
-- NVIDIA (CUDA) only. On a CPU one photo would take minutes.
+- NVIDIA needs a GeForce RTX 20 series or newer (CUDA 13 dropped older cards). On a Mac only Apple Silicon is supported. On a CPU one photo takes minutes.
 - RAW is developed simply (camera white balance, no auto brightening), so the result tends to be darker. No EXIF is written into the 16-bit TIFF.
-- Windows support is new and untested; macOS is not supported (no CUDA).
+- Windows and macOS support is new and untested.
 
 ## Licence
 

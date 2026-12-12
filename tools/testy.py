@@ -95,4 +95,4 @@ def nagi(img, tile, amp):
 sweep("3) Nagi přesnost × dlaždice", nagi, [(None, 512), (None, 768), (torch.float16, 768), (torch.float16, 1024),
                                              (torch.float16, 1536), (torch.bfloat16, 768), (torch.bfloat16, 1024)])
 
-(out / "log.txt").write_text("\n".join(L) + "\n")
+(out / "log.txt").write_text("\n".join(L) + "\n", encoding="utf-8")

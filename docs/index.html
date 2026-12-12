@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Denoise: local AI photo denoising for Linux</title>
-<meta name="description" content="Drop in photos or whole folders and denoise them on your own NVIDIA GPU. JPG, TIFF and RAW. Nothing leaves your computer.">
+<title>Denoise: local AI photo denoising for Linux, Windows and macOS</title>
+<meta name="description" content="Drop in photos or whole folders and denoise them on your own GPU. JPG, PNG, TIFF and RAW. Nothing leaves your computer.">
 <style>
 :root{--bg:#F7F6F3;--card:#FFFFFF;--line:#EAEAEA;--ink:#111111;--body:#2F3437;--mute:#787774;
   --sans:'SF Pro Display','Geist Sans','Helvetica Neue','Switzer',system-ui,sans-serif;--mono:'Geist Mono','SF Mono','JetBrains Mono',ui-monospace,monospace;color-scheme:light}
@@ -50,7 +50,7 @@ footer{margin-top:96px;padding-top:24px;border-top:1px solid var(--line);font-si
 
   <div class="hero">
     <h1>Denoise your photos on your own GPU</h1>
-    <p>Drop in photos or whole folders. Denoise runs them through AI models on your NVIDIA card and saves the results next to the originals. JPG, TIFF and RAW. Nothing leaves your computer.</p>
+    <p>Drop in photos or whole folders. Denoise runs them through AI models on your graphics card and saves the results in a new folder with the same structure. JPG, PNG, TIFF and RAW. Nothing leaves your computer.</p>
     <div class="cta"><a class="btn solid" href="#install">Install</a><a class="btn repo" href="https://github.com/">Source on GitHub</a></div>
   </div>
 
@@ -60,9 +60,9 @@ footer{margin-top:96px;padding-top:24px;border-top:1px solid var(--line);font-si
     <h2>Built for batches of real photos</h2>
     <p class="lead">Made for evenings of ISO 6400 shots: a few hundred photos in, clean files out, originals untouched.</p>
     <div class="grid">
-      <div class="card"><b>JPG, TIFF and RAW</b><p>ARW, DNG, NEF, CR2, CR3. JPG keeps its EXIF and colour profile; RAW and TIFF are saved as 16-bit TIFF.</p></div>
-      <div class="card"><b>Whole folders</b><p>Subfolders keep their structure. A queue with a time estimate, stop at any time. Originals are never overwritten.</p></div>
-      <div class="card"><b>Three modes</b><p>Fast, Balanced and Best quality. Balanced averages two models and measured best in every test; it needs the optional Nagi weights (non-commercial).</p></div>
+      <div class="card"><b>JPG, PNG, TIFF and RAW</b><p>ARW, DNG, NEF, CR2, CR3. Every file keeps its name and format, JPG with its EXIF and colour profile; RAW becomes a 16-bit TIFF.</p></div>
+      <div class="card"><b>Whole folders</b><p>Each run gets its own folder, <code>denoised/batch 2026-12-12 23-15/</code>, with the same subfolders as the source. A queue with a time estimate, stop at any time. Originals are never touched.</p></div>
+      <div class="card"><b>Three modes</b><p>Fast, Balanced and Best quality. Balanced averages two models and measured best on camera noise; it needs the optional Nagi weights (non-commercial).</p></div>
       <div class="card"><b>Before and after</b><p>A comparison slider and a full-screen viewer that zooms down to single pixels.</p></div>
       <div class="card"><b>Strength control</b><p>Below 100 % some of the original grain comes back, so faces and textures don't look plastic.</p></div>
       <div class="card"><b>Five languages</b><p>English, Français, Čeština, Русский, Українська. Chosen on first start.</p></div>
@@ -93,21 +93,21 @@ footer{margin-top:96px;padding-top:24px;border-top:1px solid var(--line);font-si
       <tr><td>Nam dataset (25 crops)</td><td class="n">−47 %</td><td class="n">−51 %</td></tr>
       <tr><td>Sony a6400 at ISO 16000</td><td class="n">−42 %</td><td class="n">−46 %</td></tr>
     </table>
-    <p class="note">PSNR 42.50 → 43.19 dB and 32.50 → 32.99 dB. Restormer, MIRNet v2, NAFNet and RealPLKSR were tested too and scored lower.</p>
+    <p class="note">PSNR 42.50 → 43.19 dB and 32.50 → 33.00 dB. 15 models were tested, among them Restormer, MIRNet v2, NAFNet, Uformer and DRUNet; none beat Balanced. The full table is in the README.</p>
   </section>
 
   <section id="install">
     <h2>Install</h2>
     <ul class="req">
-      <li>Linux with an NVIDIA GPU and driver, 4 GB VRAM or more</li>
+      <li>Linux or Windows with an NVIDIA GeForce RTX 20 series or newer (driver 580+), or a Mac with Apple Silicon; 4 GB of GPU memory or more</li>
       <li><a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>, which fetches Python and the libraries itself</li>
       <li>Optional, for the native window: GTK4, WebKitGTK 6 and PyGObject. Without them the app opens in your browser</li>
     </ul>
 <pre><span class="clone">git clone https://github.com/&lt;user&gt;/denoise.git</span>
 cd denoise
 ./install.sh</pre>
-    <p class="note">Windows 10/11 is supported experimentally: run <code>install.ps1</code> instead, see the README.</p>
-    <p class="note">The installer downloads the SCUNet model (72 MB) and adds Denoise to your application menu. The first run compiles the model for your GPU, which takes a few minutes once.</p>
+    <p class="note">Windows 10/11 and macOS are supported experimentally: on Windows run <code>install.ps1</code>; on a Mac <code>install.sh</code> puts Denoise.app into ~/Applications. See the README.</p>
+    <p class="note">The installer downloads the SCUNet model (72 MB) and adds Denoise to your application menu or desktop. The first run compiles the model for your GPU, which takes a few minutes once.</p>
   </section>
 
   <footer><span>Code under MIT. SCUNet weights Apache-2.0. Optional Nagi weights are CC BY-NC 4.0, non-commercial only, and are not included.</span><a class="repo" href="https://github.com/">GitHub</a></footer>

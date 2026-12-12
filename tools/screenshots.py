@@ -15,12 +15,13 @@ SHOWN = "/home/user/Pictures/denoised"  # path shown in the screenshots instead 
 
 # each step: async JS body, then a snapshot (name, whole page?) or None
 STEPS = [
-    (f"""document.documentElement.dataset.theme='light'; localStorage.clear(); setLang('en'); $('#langPick').hidden=true;
+    (f"""document.head.insertAdjacentHTML('beforeend','<style>*,*::before,*::after{{transition:none!important}}</style>');  // the hidden window never finishes transitions: a theme switch would stay half done
+        document.documentElement.dataset.theme='light'; localStorage.clear(); setLang('en'); $('#langPick').hidden=true;
         $('#out').value={WORK!r}; const m=$('#mix'); m.value=90; m.dispatchEvent(new Event('input'));
         const fs=photos.map(([n,b])=>new File([Uint8Array.from(atob(b),c=>c.charCodeAt(0))],n,{{type:'image/jpeg'}}));
         add(fs); pump();
         await new Promise(r=>{{const t=setInterval(()=>{{if(busy===0){{clearInterval(t);r()}}}},300)}});
-        $('#out').value={SHOWN!r}; document.querySelector('#top .path').textContent={SHOWN!r}+'/'+active.dst.split('/').pop();
+        $('#out').value={SHOWN!r}; document.querySelector('#top .path').textContent={SHOWN!r}+'/'+batch+'/'+active.dst.split(/[\\/]/).pop();
         scrollTo(0,0); await new Promise(r=>setTimeout(r,800));""", ("screenshot-main.png", True)),
     ("""document.querySelector('#top .exp').click();
         await new Promise(r=>{const t=setInterval(()=>{if(V.w){clearInterval(t);r()}},200)});

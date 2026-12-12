@@ -3,7 +3,7 @@
 # dependencies = ["torch", "spandrel", "rawpy", "pillow", "numpy", "tifffile", "nagi-denoise @ git+https://github.com/uniuyuni/nagi_denoise@4f958276ca2c43ba95f87b4b702069f16341f570"]
 # ///
 """Local GUI for denoise.py. Run: uv run gui.py   (opens http://127.0.0.1:8765)"""
-import atexit, contextlib, json, os, shutil, signal, sys, tempfile, threading, time, webbrowser
+import atexit, contextlib, json, os, shutil, signal, subprocess, sys, tempfile, threading, time, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse, parse_qs
@@ -21,22 +21,12 @@ HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
 DEFAULT_OUT = str(Path.home() / "Pictures" / "denoised")
 lock = threading.Lock()  # one image on the GPU at a time; reading/saving JPGs runs outside it (the page sends 2 photos at once)
 model, model_name = None, None
+CFG = denoise.config()  # models.json: titles and notes per language, blends, modes
 NAMES = denoise.choices()
 PRESETS = denoise.presets()
 
-# English fallback; index.html has the translations. Shown in the model picker; unknown files still appear, just without a note
-NOTES = {
-    denoise.BLEND: ("SCUNet + Nagi", "Both models averaged (70 % SCUNet, 30 % Nagi). Measured best: cleaner than Nagi, more natural texture than SCUNet alone. Nagi is licensed for personal use only (CC BY-NC 4.0)."),
-    "scunet_color_real_psnr.pth": ("SCUNet", "Reliable base. Clean, balanced result, does not invent detail. Fastest."),
-    "nagi_v2_l_ft2_final.pt": ("Nagi Denoise V2-L", "Trained on real camera noise. Keeps more detail in textures, weaker than SCUNet on heavy noise. Cleans colours on the CPU afterwards. Licensed for personal use only (CC BY-NC 4.0)."),
-}
-PRESET_TEXT = {  # (title, note); times come from the page's measured table
-    "fast": ("Fast", "SCUNet only."),
-    "balanced": ("Balanced", "SCUNet + Nagi. Best balance of quality and time."),
-    "best": ("Best quality", "Adds 4 flipped copies and averages them. About 4× slower, only a small improvement."),
-}
-
 DONE = {}  # preview id -> output file, so /api/full needs no path from the page
+LAST = {}  # "dir": batch folder of the latest photo, for /api/open (the page never sends a path to open)
 # previews on disk (not /tmp: tmpfs = RAM on CachyOS), removed on exit
 cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "denoise"
 cache.mkdir(parents=True, exist_ok=True)
@@ -56,21 +46,23 @@ def get_model(name):
     global model, model_name
     if name != model_name:
         if name not in NAMES: raise ValueError(f"unknown model: {name}")
-        model = None; torch.cuda.empty_cache()
+        model = None; denoise.empty_cache()
         model = denoise.load_model(denoise.MODELS / name)
         model_name = name
     return model
 
 def warm_up():
     """Compile the default preset's models for the default tile now, not on the first photo (cached: ~15 s, first time ever minutes)."""
-    name = PRESETS.get("balanced", PRESETS["fast"])[0]
+    name = PRESETS["balanced"][0] if "balanced" in PRESETS else next(iter(PRESETS.values()), (NAMES[0],))[0]
     t = time.perf_counter()
     with lock:
         try:
-            denoise.run(get_model(name), np.full((denoise.TILE + 128,) * 2 + (3,), .5, np.float32), 1.0, True)
+            m = get_model(name)
+            if denoise.COMPILE:  # only a compiled model gains from a dry run; on a Mac or CPU it would just burn time
+                denoise.run(m, np.full((denoise.TILE + 128,) * 2 + (3,), .5, np.float32), 1.0, True)
         except Exception as e:  # never fatal: the first photo just pays for it
             print("model warm-up failed:", e, file=sys.stderr, flush=True)
-        torch.cuda.empty_cache()
+        denoise.empty_cache()
     print(f"model ready in {time.perf_counter() - t:.0f} s", flush=True)
 
 class H(BaseHTTPRequestHandler):
@@ -82,6 +74,8 @@ class H(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy", "frame-ancestors 'none'")  # no other site can frame the page (clickjacking)
         self.end_headers(); self.wfile.write(body)
 
     def trusted(self):
@@ -98,11 +92,12 @@ class H(BaseHTTPRequestHandler):
         if not self.trusted(): return
         path = urlparse(self.path).path
         if path == "/":
-            self.send(200, (HERE / "index.html").read_text(), "text/html; charset=utf-8")
+            self.send(200, (HERE / "index.html").read_bytes(), "text/html; charset=utf-8")  # bytes: Windows would decode it as cp1252 and fail
         elif path == "/api/config":
-            self.send(200, {"out": DEFAULT_OUT, "tile": denoise.TILE, "vram": round(torch.cuda.get_device_properties(0).total_memory / 2**30, 1),
-                            "models": [{"file": n, "title": NOTES.get(n, (Path(n).stem, ""))[0], "note": NOTES.get(n, ("", ""))[1]} for n in NAMES],
-                            "presets": [{"id": k, "model": m, "tta": t, "title": PRESET_TEXT[k][0], "note": PRESET_TEXT[k][1]} for k, (m, t) in PRESETS.items()]})
+            self.send(200, {"out": DEFAULT_OUT, "tile": denoise.TILE, "vram": denoise.mem_gb(), "device": denoise.DEV.type,
+                            "models": [{"file": n, **{k: v for k, v in CFG["models"].get(n, {}).items() if k in ("title", "note")}} for n in NAMES],
+                            "presets": [{"id": k, "model": m, "tta": t, **{a: v for a, v in next(p for p in CFG["presets"] if p.get("id") == k).items() if a in ("title", "note")}}
+                                        for k, (m, t) in PRESETS.items()]})
         elif path == "/api/full":
             self.full(None)
         elif path.startswith("/p/"):
@@ -128,6 +123,14 @@ class H(BaseHTTPRequestHandler):
         save_preview(before, PREV / f"{uid}_b.jpg")  # written last: its existence means both are ready
         self.send(200, {"ok": True})
 
+    def open_folder(self):
+        """Show the latest batch folder in the file manager. Only that folder: the page can't name a path."""
+        d = LAST.get("dir")
+        if not d or not d.is_dir(): return self.send(404, {"error": "nothing saved yet"})
+        if sys.platform == "win32": os.startfile(d)  # noqa: only exists on Windows
+        else: subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(d)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.send(200, {"ok": True, "dir": str(d)})
+
     def do_POST(self):
         if not self.trusted(): return
         data = self.body()  # read the upload first: replying early resets the connection and the page sees only "Failed to fetch"
@@ -135,6 +138,7 @@ class H(BaseHTTPRequestHandler):
         q = parse_qs(u.query)
         try:
             if u.path == "/api/full": return self.full(data)
+            if u.path == "/api/open": return self.open_folder()
             if u.path != "/api/process": return self.send(404, {"error": "not found"})
             name = Path(q["name"][0]).name
             if not name: raise ValueError("missing file name")
@@ -147,7 +151,8 @@ class H(BaseHTTPRequestHandler):
             if tta not in (1, 2, 4): raise ValueError(f"tta must be 1, 2 or 4: {tta}")
             out = Path((q.get("out", [""])[0].strip() or DEFAULT_OUT)).expanduser()
             if not out.is_absolute(): raise ValueError(f"output folder must be an absolute path: {out}")
-            out = denoise.subdir(out, q.get("rel", [""])[0])
+            batch = denoise.batch_dir(out, q.get("batch", [None])[0] or None)  # page sends one batch name per run
+            out = denoise.subdir(batch, q.get("rel", [""])[0])
             out.mkdir(parents=True, exist_ok=True)
             # keep the original stem so the output name matches; temp dir per request
             waited = []
@@ -164,8 +169,8 @@ class H(BaseHTTPRequestHandler):
                 src.write_bytes(data)
                 dst, before, after = denoise.process(m, src, out, mix, quality, prec, tile, gpu(), tta)
             if lock.acquire(blocking=False):  # GPU idle: hand the cached VRAM back so games/other apps can use it
-                torch.cuda.empty_cache(); lock.release()
-            uid = os.urandom(6).hex(); DONE[uid] = dst
+                denoise.empty_cache(); lock.release()
+            uid = os.urandom(6).hex(); DONE[uid] = dst; LAST["dir"] = batch
             for tag, a in (("b", before), ("a", after)):  # full-res only on demand (/api/full): 400 photos would fill the disk
                 save_preview(a, PREV / f"{uid}_{tag}s.jpg", 1400)
             self.send(200, {"out": str(dst), "id": uid, "secs": round(time.perf_counter() - t0 - sum(waited), 2)})  # work only, not queueing
@@ -178,7 +183,9 @@ if __name__ == "__main__":
     for d in cache.glob("previews-*"):  # left by a killed run (closing the console on Windows skips atexit); safe: we own the port
         if d != PREV: shutil.rmtree(d, True)
     threading.Thread(target=warm_up, daemon=True).start()  # the window opens meanwhile; the first photo waits for the lock
-    print(f"http://127.0.0.1:{PORT}", flush=True)
+    print(f"http://127.0.0.1:{PORT}  ({denoise.DEV.type})", flush=True)
+    if denoise.DEV.type == "cpu":
+        print("No usable GPU (NVIDIA: RTX 20 series or newer with driver 580+; Mac: Apple Silicon). Running on the CPU: minutes per photo.", file=sys.stderr, flush=True)
     if "--no-browser" not in sys.argv:
         threading.Timer(0.5, lambda: webbrowser.open(f"http://127.0.0.1:{PORT}")).start()
     try:

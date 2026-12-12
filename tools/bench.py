@@ -39,4 +39,4 @@ L = [f"# Denoise benchmark: {src.name}", "", f"GPU: {torch.cuda.get_device_name(
 L += [f"| {p} % | {t:.2f} |" for p, t in rows]
 L += ["", f"Real a6400 size {big.shape[1]}x{big.shape[0]} ({mp:.0f} MP), denoise only: " + ", ".join(f"{x:.1f} s" for x in big_t),
       f"400 photos at 24 MP: about {big_t[-1]*400/60:.0f} min (denoise only, plus load/save)."]
-(out / "timings.md").write_text("\n".join(L) + "\n"); print("\n".join(L))
+(out / "timings.md").write_text("\n".join(L) + "\n", encoding="utf-8"); print("\n".join(L))
