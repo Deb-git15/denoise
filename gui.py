@@ -41,6 +41,22 @@ def save_preview(rgb, dst, maxside=None):
     im.save(tmp, "JPEG", quality=90)
     tmp.replace(dst)  # atomic: the page never reads a half-written file
 
+KEEP_FULL = 20  # full-size before/after kept for the newest photos: zooming opens at once; older ones are rebuilt on demand
+FULL, full_lock, SAVING = [], threading.Lock(), set()  # SAVING: uids whose full-size previews are being written
+
+def save_full(uid, before, after):
+    """Full-size previews for the zoom view, written right after the photo (in the background) instead of on the first click."""
+    try:
+        save_preview(after, PREV / f"{uid}_a.jpg")
+        save_preview(before, PREV / f"{uid}_b.jpg")  # written last: its existence means both are ready
+    finally:
+        SAVING.discard(uid)
+    with full_lock:
+        FULL.append(uid)
+        while len(FULL) > KEEP_FULL:  # 2 x ~8 MB per photo: a 400-photo batch would fill the disk
+            old = FULL.pop(0)
+            for t in ("b", "a"): (PREV / f"{old}_{t}.jpg").unlink(missing_ok=True)
+
 def get_model(name):
     """Load weights lazily; keep only one on the GPU."""
     global model, model_name
@@ -113,6 +129,9 @@ class H(BaseHTTPRequestHandler):
         q = parse_qs(urlparse(self.path).query)
         uid = q.get("id", [""])[0]
         if uid not in DONE: return self.send(404, {"error": "unknown id"})
+        for _ in range(100):  # clicked while the background save still runs: wait for it rather than redo it
+            if uid not in SAVING: break
+            time.sleep(.1)
         if (PREV / f"{uid}_b.jpg").is_file(): return self.send(200, {"ok": True})
         if data is None: return self.send(404, {"ok": False})
         name = Path(q.get("name", ["x.jpg"])[0]).name or "x.jpg"
@@ -120,8 +139,7 @@ class H(BaseHTTPRequestHandler):
             src = Path(td) / name
             src.write_bytes(data)
             before = denoise.load(src)[0]
-        save_preview(denoise.load(DONE[uid])[0], PREV / f"{uid}_a.jpg")
-        save_preview(before, PREV / f"{uid}_b.jpg")  # written last: its existence means both are ready
+        save_full(uid, before, denoise.load(DONE[uid])[0])
         self.send(200, {"ok": True})
 
     def open_folder(self):
@@ -191,8 +209,9 @@ class H(BaseHTTPRequestHandler):
             if lock.acquire(blocking=False):  # GPU idle: hand the cached VRAM back so games/other apps can use it
                 denoise.empty_cache(); lock.release()
             uid = os.urandom(6).hex(); DONE[uid] = dst; LAST["dir"] = batch
-            for tag, a in (("b", before), ("a", after)):  # full-res only on demand (/api/full): 400 photos would fill the disk
+            for tag, a in (("b", before), ("a", after)):  # small ones for the page; full size in the background (save_full)
                 save_preview(a, PREV / f"{uid}_{tag}s.jpg", 1400)
+            SAVING.add(uid); threading.Thread(target=save_full, args=(uid, before, after), daemon=True).start()
             self.send(200, {"out": str(dst), "id": uid, "secs": round(time.perf_counter() - t0 - sum(waited), 2)})  # work only, not queueing
         except Exception as e:
             import traceback; traceback.print_exc()  # into the launcher's log (~/.cache/denoise-app.log): the page only shows the message
