@@ -6,7 +6,7 @@ Lokální AI odšumění fotek pro Linux, Windows a macOS (Apple Silicon), na vl
 
 Appka umí česky, anglicky, francouzsky, rusky a ukrajinsky. Jazyk se vybírá při prvním spuštění a dá se změnit v nastavení.
 
-![Hlavní okno: porovnání před/po nahoře, fronta fotek dole](docs/screenshot-main.png)
+![Hlavní okno: porovnání před/po, fronta fotek pod ním, nastavení v panelu vpravo](docs/screenshot-main.png)
 
 <sub>Screenshoty: syntetická testovací tabulka se simulovaným šumem (ISO 12800), přegeneruješ je přes `tools/screenshots.py`.</sub>
 
@@ -32,7 +32,7 @@ Appka umí česky, anglicky, francouzsky, rusky a ukrajinsky. Jazyk se vybírá 
 
 | | |
 |---|---|
-| ![Celoobrazovkové porovnání se zoomem](docs/screenshot-viewer.png) | ![Tmavý režim a nastavení](docs/screenshot-dark.png) |
+| ![Celoobrazovkové porovnání se zoomem](docs/screenshot-viewer.png) | ![Světlý režim, panel vlevo](docs/screenshot-light.png) |
 
 ## Rychlost
 

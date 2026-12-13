@@ -6,7 +6,7 @@ Local AI photo denoising for Linux, Windows and macOS (Apple Silicon), on your o
 
 The interface is in English, French, Czech, Russian and Ukrainian. The app asks for the language on first start; you can change it later in the settings.
 
-![Main window: before/after comparison on top, photo queue below](docs/screenshot-main.png)
+![Main window: before/after comparison, photo queue below, settings panel on the right](docs/screenshot-main.png)
 
 <sub>Screenshots: a synthetic test chart with simulated noise (ISO 12800); regenerate them with `tools/screenshots.py`.</sub>
 
@@ -32,7 +32,7 @@ The interface is in English, French, Czech, Russian and Ukrainian. The app asks 
 
 | | |
 |---|---|
-| ![Full-screen comparison with zoom](docs/screenshot-viewer.png) | ![Dark mode and settings](docs/screenshot-dark.png) |
+| ![Full-screen comparison with zoom](docs/screenshot-viewer.png) | ![Light mode, panel on the left](docs/screenshot-light.png) |
 
 ## Speed
 
