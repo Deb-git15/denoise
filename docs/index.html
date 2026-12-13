@@ -2,122 +2,330 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Denoise: local AI photo denoising for Linux, Windows and macOS</title>
-<meta name="description" content="Drop in photos or whole folders and denoise them on your own GPU. JPG, PNG, HEIC, WebP, AVIF, TIFF and RAW. Nothing leaves your computer.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Denoise: remove photo noise on your own GPU</title>
+<meta name="description" content="Free, local AI photo denoiser for Linux, Windows and macOS. JPG, HEIC, RAW and more. Your photos never leave your computer.">
+<meta property="og:title" content="Denoise: remove photo noise on your own GPU">
+<meta property="og:description" content="Free and local. Drop in a folder of high-ISO photos, get clean copies back. Nothing is uploaded.">
+<meta property="og:image" content="screenshot-main.png">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23131110'/><circle cx='16' cy='16' r='7' fill='none' stroke='%23e3a03c' stroke-width='3'/></svg>">
+<link rel="preconnect" href="https://fonts.bunny.net">
+<link href="https://fonts.bunny.net/css?family=instrument-serif:400,400i|hanken-grotesk:400,500,600|ibm-plex-mono:400,500&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#F7F6F3;--card:#FFFFFF;--line:#EAEAEA;--ink:#111111;--body:#2F3437;--mute:#787774;
-  --sans:'SF Pro Display','Geist Sans','Helvetica Neue','Switzer',system-ui,sans-serif;--mono:'Geist Mono','SF Mono','JetBrains Mono',ui-monospace,monospace;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--bg:#191919;--card:#212121;--line:#323232;--ink:#EDEDEB;--body:#C9C9C6;--mute:#8C8B87;color-scheme:dark}}
-*{box-sizing:border-box;margin:0}
-body{background:var(--bg);color:var(--body);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
-main{max-width:1100px;margin:0 auto;padding:32px 24px 96px}
-a{color:var(--ink)}
-header{display:flex;align-items:center;justify-content:space-between;height:32px}
-header b{font:500 15px var(--sans);color:var(--ink)}
-header nav{display:flex;gap:24px;font-size:14px}header nav a{color:var(--mute);text-decoration:none}header nav a:hover{color:var(--ink)}
-.hero{padding:96px 0 48px;max-width:720px}
-h1{font:500 48px/1.1 var(--sans);color:var(--ink);letter-spacing:-.02em}
-.hero p{margin-top:20px;font-size:18px;color:var(--mute)}
-.cta{margin-top:32px;display:flex;gap:12px;flex-wrap:wrap}
-.btn{font:500 14px var(--sans);text-decoration:none;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:6px;padding:10px 16px}
-.btn.solid{background:var(--ink);color:var(--card);border-color:var(--ink)}
-.shot{display:block;width:100%;border:1px solid var(--line);border-radius:12px;background:var(--card)}
-.shot.main{max-height:720px;object-fit:cover;object-position:top}
-section{margin-top:96px}
-h2{font:500 28px/1.2 var(--sans);color:var(--ink);letter-spacing:-.01em}
-section>p.lead{margin-top:12px;color:var(--mute);max-width:640px}
-.grid{margin-top:32px;display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-.card{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:24px}
-.card b{display:block;font-weight:500;color:var(--ink)}
-.card p{margin-top:8px;font-size:14px;color:var(--mute)}
-.two{margin-top:32px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
-table{margin-top:24px;width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
-th,td{text-align:left;padding:12px 8px;border-bottom:1px solid var(--line)}
-th{font-weight:500;color:var(--mute)}td{color:var(--body)}td.n,th.n{text-align:right;font-family:var(--mono);font-size:13px}
-tr.best td{color:var(--ink);font-weight:500}
-.note{margin-top:12px;font-size:13px;color:var(--mute)}
-pre{margin-top:24px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:20px 24px;overflow-x:auto;font:13px/1.7 var(--mono);color:var(--ink)}
-ul.req{margin-top:16px;padding-left:20px;color:var(--body)}ul.req li{margin-top:4px}
-code{font:13px var(--mono);color:var(--ink)}
-footer{margin-top:96px;padding-top:24px;border-top:1px solid var(--line);font-size:13px;color:var(--mute);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
-@media(max-width:800px){h1{font-size:34px}.hero{padding-top:56px}.grid,.two{grid-template-columns:1fr}header nav a.hide{display:none}}
+:root{
+  --bg:#100f0e;--bg2:#171513;--card:#1c1a17;--line:rgba(236,230,218,.09);--line2:rgba(236,230,218,.16);
+  --paper:#ece6da;--body:#bdb6aa;--mute:#867f74;--amber:#e3a03c;--amber2:#f2bd6b;--ok:#8fbf7f;
+  --serif:'Instrument Serif',Georgia,serif;--sans:'Hanken Grotesk',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,monospace;
+  --ease:cubic-bezier(.2,.9,.25,1);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--body);font:17px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+::selection{background:var(--amber);color:#100f0e}
+.wrap{max-width:1200px;margin:0 auto;padding:0 32px}
+
+/* header */
+header{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;justify-content:space-between;height:60px}
+.logo{display:flex;align-items:center;gap:10px;font:600 16px var(--sans);color:var(--paper);text-decoration:none}
+.logo i{width:18px;height:18px;border-radius:50%;border:3px solid var(--amber)}
+nav{display:flex;gap:28px;align-items:center;font-size:14px}
+nav a{color:var(--mute);text-decoration:none;transition:color .2s}nav a:hover{color:var(--paper)}
+nav a.gh{color:var(--paper);border:1px solid var(--line2);border-radius:8px;padding:6px 12px}
+
+/* hero */
+.hero{padding:72px 0 40px}
+.htop{display:grid;grid-template-columns:1.5fr 1fr;gap:64px;align-items:end}
+.kicker{font:500 12px var(--mono);color:var(--amber);letter-spacing:.04em;display:flex;gap:10px;align-items:center}
+.kicker:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--amber);box-shadow:0 0 0 4px rgba(227,160,60,.15)}
+h1{margin-top:24px;font:400 clamp(48px,7.4vw,96px)/.98 var(--serif);color:var(--paper);letter-spacing:-.02em;max-width:13ch}
+h1 em{color:var(--amber2)}
+.lead{margin-top:28px;max-width:560px;font-size:19px;color:var(--body)}
+.cta{margin-top:36px;display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.btn{font:600 15px var(--sans);text-decoration:none;border-radius:10px;padding:13px 20px;transition:transform .3s var(--ease),background-color .2s,border-color .2s;display:inline-flex;gap:10px;align-items:center}
+.btn:active{transform:scale(.97)}
+.btn.main{background:var(--paper);color:#100f0e}.btn.main:hover{background:#fff}
+.btn.ghost{border:1px solid var(--line2);color:var(--paper)}.btn.ghost:hover{border-color:var(--paper)}
+.fine{font:13px var(--mono);color:var(--mute)}
+
+/* before/after plate */
+.plate{margin-top:56px;border:1px solid var(--line2);border-radius:16px;background:var(--bg2);overflow:hidden}
+.rebate{display:flex;justify-content:space-between;gap:24px;padding:10px 18px;font:500 11px var(--mono);color:var(--amber);opacity:.75;letter-spacing:.08em;white-space:nowrap;overflow:hidden;border-bottom:1px solid var(--line)}
+.rebate.b{border-bottom:0;border-top:1px solid var(--line)}
+.ba{position:relative;aspect-ratio:1440/900;user-select:none;touch-action:pan-y;cursor:ew-resize;background:#2a2826}
+.ba img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}
+.ba .top{clip-path:inset(0 calc(100% - var(--x,50%)) 0 0)}
+.ba .line{position:absolute;top:0;bottom:0;left:var(--x,50%);width:2px;margin-left:-1px;background:var(--amber);pointer-events:none}
+.ba .knob{position:absolute;top:50%;left:var(--x,50%);width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:var(--amber);color:#100f0e;display:grid;place-items:center;pointer-events:none;box-shadow:0 6px 24px rgba(0,0,0,.4)}
+.ba .knob svg{width:22px;height:22px}
+.tag{position:absolute;bottom:16px;font:500 12px var(--mono);color:var(--paper);background:rgba(16,15,14,.72);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:6px 10px;border-radius:8px;pointer-events:none}
+.tag.l{left:16px}.tag.r{right:16px}
+.ba input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.ba input:focus-visible~.knob{outline:3px solid var(--paper);outline-offset:3px}
+.cap{font-size:13px;color:var(--mute);margin-top:14px}
+
+/* spec strip */
+.spec{display:grid;grid-template-columns:1fr 1fr;border-top:1px solid var(--line2)}
+.spec div{padding:20px 0 18px;border-bottom:1px solid var(--line)}.spec div:nth-child(odd){padding-right:20px;border-right:1px solid var(--line)}.spec div:nth-child(even){padding-left:20px}
+.spec b{display:block;font:400 40px/1 var(--serif);color:var(--paper)}
+.spec span{display:block;margin-top:8px;font-size:13px;line-height:1.45;color:var(--mute)}
+
+/* sections */
+section{padding:120px 0 0}
+.no{font:500 12px var(--mono);color:var(--amber);letter-spacing:.06em}
+h2{margin-top:14px;font:400 clamp(36px,4.6vw,56px)/1.04 var(--serif);color:var(--paper);letter-spacing:-.015em;max-width:18ch}
+.intro{margin-top:18px;max-width:620px;color:var(--body)}
+
+/* features: protocol rows */
+.rows{margin-top:56px;border-top:1px solid var(--line2)}
+.row{display:grid;grid-template-columns:72px 1fr 1.25fr;gap:32px;padding:32px 0;border-bottom:1px solid var(--line)}
+.row>*{min-width:0}
+.row .n{font:500 13px var(--mono);color:var(--mute);padding-top:4px}
+.row h3{font:600 20px/1.3 var(--sans);color:var(--paper)}
+.row p{color:var(--body);font-size:16px}
+.row code,.fmt{font:13px var(--mono);color:var(--paper)}
+.fmt{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.fmt span{border:1px solid var(--line2);border-radius:6px;padding:2px 8px;font-size:12px;color:var(--body)}
+.tree{margin-top:14px;font:12.5px/1.7 var(--mono);color:var(--mute);white-space:pre;overflow-x:auto}
+.tree b{color:var(--paper);font-weight:500}
+
+.shots{margin-top:56px;display:grid;grid-template-columns:1.4fr 1fr;gap:20px}
+.shots figure{border:1px solid var(--line2);border-radius:14px;overflow:hidden;background:var(--bg2)}
+.shots img{display:block;width:100%;height:auto}
+.shots figcaption{padding:12px 16px;font-size:13px;color:var(--mute);border-top:1px solid var(--line)}
+.shots .stack{display:grid;gap:20px}
+
+/* tables */
+.tables{margin-top:48px;display:grid;grid-template-columns:1fr 1fr;gap:48px}
+.tables h3{font:600 17px var(--sans);color:var(--paper)}
+.tables .sub{font-size:14px;color:var(--mute);margin-top:6px}
+table{margin-top:20px;width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:12px 0;border-bottom:1px solid var(--line)}
+th{font:500 12px var(--mono);color:var(--mute);letter-spacing:.03em;border-bottom-color:var(--line2)}
+td.n,th.n{text-align:right;font-family:var(--mono);font-size:14px}th.n{font-size:12px}
+tr.best td{color:var(--paper)}tr.best td:first-child{font-weight:600}
+tr.best td.n{color:var(--amber2)}
+.bar{display:block;height:3px;margin-top:6px;background:var(--line2);border-radius:2px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--mute);border-radius:2px;width:0;transition:width 1.2s var(--ease)}
+tr.best .bar i{background:var(--amber)}
+.in .bar i{width:var(--w)}
+.note{margin-top:16px;font-size:14px;color:var(--mute);max-width:70ch}
+
+/* install */
+.os{margin-top:48px;display:flex;gap:6px;border:1px solid var(--line2);border-radius:12px;padding:4px;width:max-content}
+.os button{font:500 14px var(--sans);color:var(--mute);background:none;border:0;border-radius:9px;padding:8px 16px;cursor:pointer;transition:background-color .2s,color .2s}
+.os button[aria-selected=true]{background:var(--card);color:var(--paper)}
+.term{margin-top:16px;border:1px solid var(--line2);border-radius:14px;background:#0b0a09;overflow:hidden}
+.term .bar2{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);font:12px var(--mono);color:var(--mute)}
+.term .copy{font:500 12px var(--mono);color:var(--paper);background:var(--card);border:1px solid var(--line2);border-radius:6px;padding:4px 10px;cursor:pointer}
+.term pre{padding:20px 22px;overflow-x:auto;font:14px/1.85 var(--mono);color:var(--paper)}
+.term pre .c{color:var(--mute)}
+.steps{margin-top:32px;display:grid;grid-template-columns:repeat(3,1fr);gap:32px}
+.steps b{display:block;font:500 12px var(--mono);color:var(--amber)}
+.steps p{margin-top:8px;font-size:15px}
+.req{margin-top:40px;font-size:15px;color:var(--body);border-top:1px solid var(--line);padding-top:24px;display:grid;grid-template-columns:repeat(3,1fr);gap:32px}
+.req b{display:block;color:var(--paper);font-weight:600;margin-bottom:4px}
+
+/* closing */
+.close{margin-top:120px;padding:96px 0;border-top:1px solid var(--line2);border-bottom:1px solid var(--line2);text-align:center}
+.close h2{margin:0 auto;max-width:16ch}
+.close .cta{justify-content:center}
+footer{padding:32px 0 48px;font-size:13px;color:var(--mute);display:flex;justify-content:space-between;gap:24px;flex-wrap:wrap}
+footer a{color:var(--body)}
+
+/* motion */
+.rv{opacity:0;transform:translateY(16px);transition:opacity .8s var(--ease),transform .8s var(--ease)}
+.rv.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation:none!important}.rv{opacity:1;transform:none}html{scroll-behavior:auto}}
+
+@media(max-width:900px){
+  .wrap{padding:0 20px}
+  nav a.hide{display:none}
+  .hero{padding-top:56px}
+  .htop{grid-template-columns:1fr;gap:40px}
+  .row{grid-template-columns:1fr;gap:10px}
+  .shots,.tables,.steps,.req{grid-template-columns:1fr}
+  section{padding-top:88px}
+  .rebate span:nth-child(n+3){display:none}
+  .tag{font-size:10px;bottom:8px;padding:4px 7px}.tag.l{left:8px}.tag.r{right:8px}
+}
 </style>
 </head>
 <body>
-<main>
-  <header><b>Denoise</b><nav><a class="hide" href="#features">Features</a><a class="hide" href="#speed">Speed</a><a href="#install">Install</a><a class="repo" href="https://github.com/">GitHub</a></nav></header>
+<header><div class="wrap">
+  <a class="logo" href="#"><i></i>Denoise</a>
+  <nav><a class="hide" href="#features">Features</a><a class="hide" href="#numbers">Speed and quality</a><a href="#install">Install</a><a class="gh repo" href="https://github.com/Deb-git15/denoise">GitHub</a></nav>
+</div></header>
 
+<main class="wrap">
   <div class="hero">
-    <h1>Denoise your photos on your own GPU</h1>
-    <p>Drop in photos or whole folders. Denoise runs them through AI models on your graphics card and saves the results in a new folder with the same structure. JPG, PNG, HEIC, WebP, AVIF, TIFF and RAW. Nothing leaves your computer.</p>
-    <div class="cta"><a class="btn solid" href="#install">Install</a><a class="btn repo" href="https://github.com/">Source on GitHub</a></div>
+    <div class="htop"><div>
+    <p class="kicker">Free · open source · Linux, Windows, macOS</p>
+    <h1>Remove photo noise on <em>your own</em> GPU</h1>
+    <p class="lead">Drop in a folder of high-ISO shots, JPG, HEIC or RAW. Denoise runs them through two AI models on your graphics card and saves clean copies. Nothing is uploaded, nothing is subscribed to.</p>
+    <div class="cta">
+      <a class="btn main" href="#install">Install Denoise</a>
+      <a class="btn ghost repo" href="https://github.com/Deb-git15/denoise">Read the code</a>
+      <span class="fine">one copy-paste · about 5 minutes</span>
+    </div>
+    </div>
+    <div class="spec">
+      <div><b>46 %</b><span>of the noise removed on a real Sony a6400 at ISO 16000</span></div>
+      <div><b>5.6 s</b><span>per 24 MP photo in Balanced mode, RTX 3080</span></div>
+      <div><b>27</b><span>RAW formats, plus JPG, PNG, HEIC, WebP, AVIF, TIFF</span></div>
+      <div><b>0</b><span>photos sent anywhere. It runs offline</span></div>
+    </div>
+    </div>
+
+    <figure class="plate rv">
+      <div class="rebate"><span>▸ 12A&nbsp;&nbsp;DN-12800</span><span>ISO 12800 · 100 % CROP</span><span>SCUNET + NAGI</span><span>13 ◂</span></div>
+      <div class="ba" id="ba" style="--x:50%">
+        <img src="after.webp" alt="The same crop after Denoise: smooth gradients and sharp lettering" width="1440" height="900">
+        <img class="top" src="before.webp" alt="Crop of a test chart shot at ISO 12800, full of colour noise" width="1440" height="900">
+        <span class="tag l">Original</span><span class="tag r">Denoised · Balanced</span>
+        <input type="range" min="0" max="100" value="50" step="0.1" aria-label="Compare original and denoised">
+        <span class="line"></span>
+        <span class="knob"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6"/></svg></span>
+      </div>
+      <div class="rebate b"><span>KEEPS EXIF · ICC · FILE NAMES</span><span>▸ 13</span><span>LOCAL ONLY</span><span>14 ◂</span></div>
+    </figure>
+    <p class="cap">Drag across the photo. A synthetic test chart with simulated ISO 12800 noise, shown at full size, straight out of the app.</p>
   </div>
 
-  <img class="shot main" src="screenshot-main.png" alt="Denoise main window: before/after comparison with the photo queue below, settings panel on the right" width="1440" height="900">
-
   <section id="features">
-    <h2>Built for batches of real photos</h2>
-    <p class="lead">Made for evenings of ISO 6400 shots: a few hundred photos in, clean files out, originals untouched.</p>
-    <div class="grid">
-      <div class="card"><b>JPG, PNG, HEIC, WebP, AVIF, TIFF and RAW</b><p>RAW from all common cameras: ARW, NEF, CR2, CR3, RAF, ORF, RW2, PEF, DNG and more. Every file keeps its name and format with its EXIF and colour profile; RAW becomes a 16-bit TIFF.</p></div>
-      <div class="card"><b>Whole folders</b><p>Each run gets its own folder, <code>denoised/batch 2026-12-12 23-15/</code>, with the same subfolders as the source. A queue with a time estimate, stop at any time. Originals are never touched.</p></div>
-      <div class="card"><b>Three modes</b><p>Fast, Balanced and Best quality. Balanced averages two models and measured best on camera noise; it needs the optional Nagi weights (non-commercial).</p></div>
-      <div class="card"><b>Before and after</b><p>A comparison slider and a full-screen viewer that zooms down to single pixels.</p></div>
-      <div class="card"><b>Strength control</b><p>Below 100 % some of the original grain comes back, so faces and textures don't look plastic.</p></div>
-      <div class="card"><b>Five languages</b><p>English, Français, Čeština, Русский, Українська. Chosen on first start.</p></div>
+    <p class="no">01 · What it does</p>
+    <h2>Made for whole folders, not one photo at a time</h2>
+    <p class="intro">A trip, a wedding, a night of astro shots. Point Denoise at the folder and come back when it is done.</p>
+
+    <div class="rows">
+      <div class="row rv"><span class="n">01</span><h3>Your camera's files, kept as they are</h3>
+        <div><p>Every photo keeps its name, format, EXIF and colour profile. RAW can't be written back, so it becomes a 16-bit TIFF ready for Lightroom or darktable.</p>
+        <div class="fmt"><span>JPG</span><span>HEIC</span><span>PNG</span><span>WebP</span><span>AVIF</span><span>TIFF</span><span>ARW</span><span>NEF</span><span>CR3</span><span>RAF</span><span>ORF</span><span>RW2</span><span>DNG</span><span>+ 20 more</span></div></div></div>
+      <div class="row rv"><span class="n">02</span><h3>Originals are never touched</h3>
+        <div><p>Each run gets its own folder with the same structure as the source. When the queue is done, <em>Open folder</em> takes you straight there.</p>
+<div class="tree">Trip/                  →  denoised/<b>batch 2026-12-12 23-15</b>/
+├── day1/photo1.JPG       ├── day1/photo1.JPG
+└── day2/photo2.ARW       └── day2/photo2.tif</div></div></div>
+      <div class="row rv"><span class="n">03</span><h3>Not plastic, unless you want it</h3>
+        <div><p>Denoise strength mixes some of the original grain back in, so skin and foliage still look like a photograph. It costs no extra time.</p></div></div>
+      <div class="row rv"><span class="n">04</span><h3>Check every pixel before you keep it</h3>
+        <div><p>A before/after slider for each photo and a full-screen viewer that zooms down to single pixels. The zoom opens instantly for the latest photos.</p></div></div>
+      <div class="row rv"><span class="n">05</span><h3>Fits the card you have</h3>
+        <div><p>Three modes, from Fast to Best quality. The app shows how much graphics memory a setting needs, and shrinks the tile itself if a photo doesn't fit. 4 GB of VRAM is enough.</p></div></div>
     </div>
-    <div class="two">
-      <img class="shot" src="screenshot-viewer.png" alt="Full-screen viewer at 200 % zoom, noisy original on the left, denoised on the right" width="1440" height="900" loading="lazy">
-      <img class="shot" src="screenshot-light.png" alt="Light mode, settings panel moved to the left, model picker open" width="1440" height="900" loading="lazy">
+
+    <div class="shots">
+      <figure class="rv"><img src="screenshot-main.png" alt="Denoise main window: before/after comparison, photo queue, settings panel on the right" width="1440" height="900" loading="lazy"><figcaption>Queue, comparison and settings in one window. Five languages, dark or light.</figcaption></figure>
+      <div class="stack">
+        <figure class="rv"><img src="screenshot-viewer.png" alt="Full-screen viewer at 200 % zoom with the split line in the middle" width="1440" height="900" loading="lazy"><figcaption>Full-screen viewer at 200 %</figcaption></figure>
+        <figure class="rv"><img src="screenshot-light.png" alt="Light mode with the settings panel on the left and the model list open" width="1440" height="900" loading="lazy"><figcaption>Light mode, panel on the left</figcaption></figure>
+      </div>
     </div>
   </section>
 
-  <section id="speed">
-    <h2>Speed</h2>
-    <p class="lead">One 24 MP photo on an RTX 3080, measured as a batch through the app including loading and saving.</p>
-    <table>
-      <tr><th>Mode</th><th class="n">JPG</th><th class="n">RAW / TIFF</th><th class="n">400 JPG photos</th></tr>
-      <tr><td>Fast (SCUNet)</td><td class="n">3.8 s</td><td class="n">~9 s</td><td class="n">~25 min</td></tr>
-      <tr class="best"><td>Balanced (SCUNet + Nagi)</td><td class="n">5.6 s</td><td class="n">~19 s</td><td class="n">~38 min</td></tr>
-      <tr><td>Best quality</td><td class="n">~19 s</td><td class="n">~75 s</td><td class="n">~2 h</td></tr>
-    </table>
-    <p class="note">Compiled models, large tiles and two photos in flight keep the GPU busy about 90 % of the time. A 6 GB card works with smaller tiles, a little slower.</p>
-  </section>
+  <section id="numbers">
+    <p class="no">02 · Measured, not promised</p>
+    <h2>The numbers behind Balanced mode</h2>
+    <p class="intro">15 models were tested on real camera noise, among them Restormer, NAFNet, Uformer and DRUNet. Averaging SCUNet and Nagi beat every one of them.</p>
 
-  <section id="quality">
-    <h2>Quality</h2>
-    <p class="lead">How much of the error to the clean photo is gone, compared with the noisy original. Measured on real camera noise.</p>
-    <table>
-      <tr><th>Test</th><th class="n">Fast</th><th class="n">Balanced</th></tr>
-      <tr><td>Nam dataset (25 crops)</td><td class="n">−47 %</td><td class="n">−51 %</td></tr>
-      <tr><td>Sony a6400 at ISO 16000</td><td class="n">−42 %</td><td class="n">−46 %</td></tr>
-    </table>
-    <p class="note">PSNR 42.50 → 43.19 dB and 32.50 → 33.00 dB. 15 models were tested, among them Restormer, MIRNet v2, NAFNet, Uformer and DRUNet; none beat Balanced. The full table is in the README.</p>
+    <div class="tables">
+      <div class="rv">
+        <h3>Noise removed</h3><p class="sub">Compared with the noisy photo. PSNR in dB in the last column.</p>
+        <table>
+          <tr><th>Model</th><th class="n">a6400, ISO 16000</th><th class="n">dB</th></tr>
+          <tr class="best"><td>SCUNet + Nagi<span class="bar"><i style="--w:92%"></i></span></td><td class="n">46 %</td><td class="n">33.00</td></tr>
+          <tr><td>SCUNet<span class="bar"><i style="--w:84%"></i></span></td><td class="n">42 %</td><td class="n">32.50</td></tr>
+          <tr><td>MIRNet v2<span class="bar"><i style="--w:68%"></i></span></td><td class="n">34 %</td><td class="n">31.34</td></tr>
+          <tr><td>NAFNet-32<span class="bar"><i style="--w:66%"></i></span></td><td class="n">33 %</td><td class="n">31.15</td></tr>
+          <tr><td>Restormer<span class="bar"><i style="--w:44%"></i></span></td><td class="n">22 %</td><td class="n">29.86</td></tr>
+        </table>
+        <p class="note">Two tripod shots, error estimated from the difference of the two noises. On the Nam benchmark Balanced removes 51 %. Full table in the README.</p>
+      </div>
+      <div class="rv">
+        <h3>Time per 24 MP photo</h3><p class="sub">RTX 3080, through the app, loading and saving included.</p>
+        <table>
+          <tr><th>Mode</th><th class="n">JPG</th><th class="n">RAW</th><th class="n">400 JPGs</th></tr>
+          <tr><td>Fast</td><td class="n">3.8 s</td><td class="n">~9 s</td><td class="n">~25 min</td></tr>
+          <tr class="best"><td>Balanced</td><td class="n">5.6 s</td><td class="n">~19 s</td><td class="n">~38 min</td></tr>
+          <tr><td>Best quality</td><td class="n">~19 s</td><td class="n">~75 s</td><td class="n">~2 h</td></tr>
+        </table>
+        <p class="note">The model is compiled for your GPU and two photos run at once, one on the GPU while the other is read and saved. A 6 GB card is only a little slower. Without a GPU it still works, at minutes per photo.</p>
+      </div>
+    </div>
   </section>
 
   <section id="install">
-    <h2>Install</h2>
-    <ul class="req">
-      <li>Linux or Windows with an NVIDIA GeForce RTX 20 series or newer (driver 580+), or a Mac with Apple Silicon; 4 GB of GPU memory or more</li>
-      <li><a href="https://docs.astral.sh/uv/getting-started/installation/">uv</a>, which fetches Python and the libraries itself</li>
-      <li>Optional, for the native window: GTK4, WebKitGTK 6 and PyGObject. Without them the app opens in your browser</li>
-    </ul>
-<pre><span class="clone">git clone https://github.com/&lt;user&gt;/denoise.git</span>
-cd denoise
-./install.sh</pre>
-    <p class="note">Windows 10/11 and macOS are supported experimentally: on Windows run <code>install.ps1</code>; on a Mac <code>install.sh</code> puts Denoise.app into ~/Applications. See the README.</p>
-    <p class="note">The installer downloads the SCUNet model (72 MB) and adds Denoise to your application menu or desktop. The first run compiles the model for your GPU, which takes a few minutes once.</p>
+    <p class="no">03 · Install</p>
+    <h2>One copy-paste, then it lives in your app menu</h2>
+    <p class="intro">The installer fetches Python, the libraries and the model by itself. You don't need to know any of them.</p>
+
+    <div class="os" role="tablist">
+      <button role="tab" aria-selected="true" data-os="linux">Linux</button>
+      <button role="tab" aria-selected="false" data-os="mac">macOS</button>
+      <button role="tab" aria-selected="false" data-os="win">Windows</button>
+    </div>
+    <div class="term">
+      <div class="bar2"><span id="shell">Terminal</span><button class="copy" id="copy">Copy</button></div>
+      <pre id="cmd"></pre>
+    </div>
+    <div class="steps">
+      <div><b>01 · Get uv</b><p>A small tool that downloads the right Python and libraries for Denoise, kept apart from your system.</p></div>
+      <div><b>02 · Get Denoise</b><p>Clones the app and downloads the SCUNet model (72 MB). The first start compiles it for your GPU, once, in a few minutes. Balanced mode also needs the Nagi weights, a separate download for personal use (see the README).</p></div>
+      <div><b>03 · Open it</b><p id="open">Denoise appears in your application menu and on the desktop, in its own window.</p></div>
+    </div>
+    <div class="req">
+      <div><b>Linux</b>NVIDIA GeForce RTX 20 series or newer, driver 580+. Tested on CachyOS with an RTX 3080.</div>
+      <div><b>Windows 10/11</b>The same NVIDIA cards. Experimental, not tested on real machines yet.</div>
+      <div><b>macOS 12.3+</b>Apple Silicon, M1 or newer, through Metal. Experimental and slower than NVIDIA.</div>
+    </div>
   </section>
 
-  <footer><span>Code under MIT. SCUNet weights Apache-2.0. Optional Nagi weights are CC BY-NC 4.0, non-commercial only, and are not included.</span><a class="repo" href="https://github.com/">GitHub</a></footer>
+  <div class="close rv">
+    <p class="no">Your photos, your GPU</p>
+    <h2>Rescue the shots you took in the dark</h2>
+    <div class="cta"><a class="btn main" href="#install">Install Denoise</a><a class="btn ghost repo" href="https://github.com/Deb-git15/denoise">Read the code</a></div>
+  </div>
+
+  <footer>
+    <span>Code under MIT. SCUNet weights Apache-2.0. The optional Nagi weights are CC BY-NC 4.0, for non-commercial use, and are not included.</span>
+    <a class="repo" href="https://github.com/Deb-git15/denoise">GitHub</a>
+  </footer>
 </main>
+
 <script>
-// user.github.io/repo -> github.com/user/repo, so the page needs no hard-coded account
-const [u]=location.hostname.split('.'), r=location.pathname.split('/')[1];
-if(location.hostname.endsWith('github.io')&&r){const url=`https://github.com/${u}/${r}`;
-  document.querySelectorAll('a.repo').forEach(a=>a.href=url);
-  document.querySelector('.clone').textContent=`git clone ${url}.git`}
+// user.github.io/repo -> github.com/user/repo, so a fork's page links to the fork
+const host=location.hostname, seg=location.pathname.split('/')[1];
+let REPO='https://github.com/Deb-git15/denoise';
+if(host.endsWith('.github.io')&&seg) REPO=`https://github.com/${host.split('.')[0]}/${seg}`;
+document.querySelectorAll('a.repo').forEach(a=>a.href=REPO);
+
+// before/after
+const ba=document.getElementById('ba'), rg=ba.querySelector('input');
+const set=v=>ba.style.setProperty('--x',v+'%');
+rg.oninput=()=>set(rg.value);
+// one slow sweep when it comes into view, so people see it moves
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function sweep(){if(still) return; const t0=performance.now(), d=2600, k=[50,22,78,50];
+  (function f(t){const p=Math.min((t-t0)/d,1), s=p*3, i=Math.min(Math.floor(s),2), e=s-i, q=e<.5?2*e*e:1-(-2*e+2)**2/2, v=k[i]+(k[i+1]-k[i])*q;
+    if(rg.dataset.touched) return; set(v); rg.value=v; if(p<1) requestAnimationFrame(f)})(t0)}
+['pointerdown','keydown'].forEach(e=>rg.addEventListener(e,()=>rg.dataset.touched=1));
+
+// reveal on scroll
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in'); io.unobserve(e.target); if(e.target.classList.contains('plate')) setTimeout(sweep,500)}}),{threshold:.15});
+document.querySelectorAll('.rv').forEach(e=>io.observe(e));
+
+// install commands
+const C={
+  linux:['Terminal',`<span class="c"># 1  uv</span>\ncurl -LsSf https://astral.sh/uv/install.sh | sh\n<span class="c"># 2  Denoise</span>\ngit clone ${REPO}.git\ncd denoise\n./install.sh`,'Denoise appears in your application menu and on the desktop, in its own window.'],
+  mac:['Terminal',`<span class="c"># 1  uv</span>\ncurl -LsSf https://astral.sh/uv/install.sh | sh\n<span class="c"># 2  Denoise</span>\ngit clone ${REPO}.git\ncd denoise\n./install.sh`,'Denoise.app lands in ~/Applications and opens in your browser. A small window with Stop quits it.'],
+  win:['PowerShell',`<span class="c"># 1  uv  (and Git from git-scm.com)</span>\npowershell -ExecutionPolicy Bypass -c "irm https://astral.sh/uv/install.ps1 | iex"\n<span class="c"># 2  Denoise</span>\ngit clone ${REPO}.git\ncd denoise\npowershell -ExecutionPolicy Bypass -File install.ps1`,'A Denoise shortcut lands on the desktop. It opens the app in your browser; closing its console window stops it.']};
+const tabs=document.querySelectorAll('.os button');
+function show(os){tabs.forEach(b=>b.setAttribute('aria-selected',b.dataset.os===os));
+  const [sh,cmd,open]=C[os]; document.getElementById('shell').textContent=sh; document.getElementById('cmd').innerHTML=cmd; document.getElementById('open').textContent=open}
+tabs.forEach(b=>b.onclick=()=>show(b.dataset.os));
+show(/Win/.test(navigator.platform)?'win':/Mac/.test(navigator.platform)?'mac':'linux');
+document.getElementById('copy').onclick=e=>{navigator.clipboard.writeText(document.getElementById('cmd').innerText.split('\n').filter(l=>!l.startsWith('#')).join('\n')); e.target.textContent='Copied'; setTimeout(()=>e.target.textContent='Copy',1500)};
 </script>
 </body>
 </html>
