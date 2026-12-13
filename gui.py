@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10,<3.14"
-# dependencies = ["torch", "spandrel", "rawpy", "pillow", "numpy", "tifffile", "nagi-denoise @ git+https://github.com/uniuyuni/nagi_denoise@4f958276ca2c43ba95f87b4b702069f16341f570"]
+# dependencies = ["torch", "spandrel", "rawpy", "pillow", "pillow-heif", "numpy", "tifffile", "nagi-denoise @ git+https://github.com/uniuyuni/nagi_denoise@4f958276ca2c43ba95f87b4b702069f16341f570"]
 # ///
 """Local GUI for denoise.py. Run: uv run gui.py   (opens http://127.0.0.1:8765)"""
 import atexit, contextlib, json, os, shutil, signal, subprocess, sys, tempfile, threading, time, webbrowser
@@ -95,7 +95,7 @@ class H(BaseHTTPRequestHandler):
             self.send(200, (HERE / "index.html").read_bytes(), "text/html; charset=utf-8")  # bytes: Windows would decode it as cp1252 and fail
         elif path == "/api/config":
             self.send(200, {"out": DEFAULT_OUT, "tile": denoise.TILE, "vram": denoise.mem_gb(), "device": denoise.DEV.type,
-                            "gpu": torch.cuda.get_device_name(0).removeprefix("NVIDIA ").removeprefix("GeForce ") if denoise.DEV.type == "cuda" else "",
+                            "raw": sorted(denoise.RAW), "img": sorted(denoise.IMG), "gpu": torch.cuda.get_device_name(0).removeprefix("NVIDIA ").removeprefix("GeForce ") if denoise.DEV.type == "cuda" else "",
                             "models": [{"file": n, **{k: v for k, v in CFG["models"].get(n, {}).items() if k in ("title", "note")}} for n in NAMES],
                             "presets": [{"id": k, "model": m, "tta": t, **{a: v for a, v in next(p for p in CFG["presets"] if p.get("id") == k).items() if a in ("title", "note")}}
                                         for k, (m, t) in PRESETS.items()]})

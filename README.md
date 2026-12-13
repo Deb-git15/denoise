@@ -12,7 +12,7 @@ The interface is in English, French, Czech, Russian and Ukrainian. The app asks 
 
 ## Features
 
-- **JPG, PNG, TIFF and RAW** (ARW, DNG, NEF, CR2, CR3). Every file keeps its name, extension and format (JPG with its EXIF and colour profile); RAW, which can't be written back, becomes a 16-bit TIFF.
+- **JPG, PNG, HEIC, WebP, AVIF, TIFF and RAW** from all common cameras (Sony ARW, Nikon NEF, Canon CR2/CR3, Fujifilm RAF, Olympus ORF, Panasonic RW2, Pentax PEF, DNG and more, anything LibRaw reads). Every file keeps its name, extension and format, with its EXIF and colour profile; RAW, which can't be written back, becomes a 16-bit TIFF.
 - **Batches of hundreds of photos**: whole folders including subfolders, a queue with a time estimate, stop and continue at any time. Every run gets its own folder with the same structure as the source, so originals are never touched:
 
   ```

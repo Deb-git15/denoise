@@ -5,7 +5,9 @@ import gi
 gi.require_version("Gtk", "4.0"); gi.require_version("WebKit", "6.0")
 from gi.repository import Gtk, WebKit
 
-EXT = {".jpg", ".jpeg", ".png", ".tif", ".tiff", ".arw", ".dng", ".nef", ".cr2", ".cr3"}  # same list as the page
+EXT = {".jpg", ".jpeg", ".png", ".webp", ".heic", ".heif", ".avif", ".tif", ".tiff",  # = denoise.RAW | denoise.IMG (test checks it)
+       ".arw", ".srf", ".sr2", ".nef", ".nrw", ".cr2", ".cr3", ".crw", ".raf", ".orf", ".rw2", ".raw", ".rwl", ".pef", ".ptx",
+       ".srw", ".x3f", ".3fr", ".fff", ".iiq", ".mos", ".mef", ".mrw", ".erf", ".kdc", ".dcr", ".dng"}
 
 def photos_in(folders):
     """WebKitGTK doesn't expand a chosen folder into its files (tested): walk it here, subfolders included."""

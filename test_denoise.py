@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10,<3.14"
-# dependencies = ["torch", "spandrel", "rawpy", "pillow", "numpy", "tifffile", "nagi-denoise @ git+https://github.com/uniuyuni/nagi_denoise@4f958276ca2c43ba95f87b4b702069f16341f570"]
+# dependencies = ["torch", "spandrel", "rawpy", "pillow", "pillow-heif", "numpy", "tifffile", "nagi-denoise @ git+https://github.com/uniuyuni/nagi_denoise@4f958276ca2c43ba95f87b4b702069f16341f570"]
 # ///
 """Self-check of file handling (no GPU needed: uses an identity "model"). Run: uv run test_denoise.py"""
 import tempfile
@@ -33,6 +33,18 @@ with tempfile.TemporaryDirectory() as d:
     assert out.getexif().get(0x0112, 1) == 1                  # tag removed -> viewers don't rotate twice
     assert out.getexif().get(0x010F) == "SONY"                # rest of EXIF kept
     assert out.info.get("icc_profile") == icc                 # colour profile kept
+
+    # every other photo format comes back as itself, same extension, EXIF and colour profile kept
+    for ext, fmt in ((".png", "PNG"), (".webp", "WEBP"), (".heic", "HEIF"), (".avif", "AVIF"), (".JPEG", "JPEG")):
+        src = d / f"f{ext}"; img.save(src, denoise.SAVE[ext.lower()], exif=exif.tobytes(), icc_profile=icc)
+        res = denoise.process(ID, src, o)[0]
+        assert res == o / src.name, res
+        with Image.open(res) as r:
+            assert r.format == fmt and r.size == (40, 60), (ext, r.format, r.size)  # rotation baked in here too
+            assert ext == ".png" or r.getexif().get(0x010F) == "SONY", ext
+            assert r.info.get("icc_profile") == icc, ext
+    window = (Path(denoise.__file__).parent / "window.py").read_text()  # its file filter must match (it can't import torch)
+    assert set(__import__("re").findall(r'"(\.[0-9a-z]+)"', window.split("EXT =")[1].split("}")[0])) == denoise.RAW | denoise.IMG
 
     # never overwrite, also when 2 photos with the same name are saved at once (name is reserved up front)
     dst2 = denoise.process(ID, d / "p.jpg", o)[0]

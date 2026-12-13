@@ -1,8 +1,8 @@
 # /// script
 # requires-python = ">=3.10,<3.14"
-# dependencies = ["torch", "spandrel", "rawpy", "pillow", "numpy", "tifffile", "nagi-denoise @ git+https://github.com/uniuyuni/nagi_denoise@4f958276ca2c43ba95f87b4b702069f16341f570"]
+# dependencies = ["torch", "spandrel", "rawpy", "pillow", "pillow-heif", "numpy", "tifffile", "nagi-denoise @ git+https://github.com/uniuyuni/nagi_denoise@4f958276ca2c43ba95f87b4b702069f16341f570"]
 # ///
-"""AI denoise: JPG -> JPG, PNG -> PNG, TIFF -> 16-bit TIFF, RAW (Sony ARW, DNG...) -> 16-bit TIFF.
+"""AI denoise: JPG, PNG, WebP, HEIC, AVIF keep their format, TIFF -> 16-bit TIFF, RAW (ARW, NEF, CR3, RAF, DNG...) -> 16-bit TIFF.
 Usage: uv run denoise.py IN [IN ...] -o OUT_DIR [--preset fast|balanced|best] [--mix 1.0]
 IN = file or folder (subfolders included). Output: OUT_DIR/batch <date time>/ with the same folders and names; never overwrites (_2, _3 ...)."""
 import argparse, contextlib, copy, json, os, sys
@@ -12,6 +12,8 @@ os.environ.setdefault("TORCHINDUCTOR_CACHE_DIR", str(Path.home() / ".cache" / "d
 os.environ.setdefault("TRITON_DEFAULT_FP_FUSION", "1")  # what Triton 3.9 does now and our timings used; silences its warning
 import numpy as np, torch, rawpy, tifffile
 from PIL import Image, ImageOps
+import pillow_heif
+pillow_heif.register_heif_opener()  # HEIC/HEIF (iPhone) for Pillow; AVIF and WebP are built in
 from spandrel import ModelLoader
 
 HERE = Path(__file__).parent
@@ -19,9 +21,12 @@ MODELS = HERE / "models"
 DEFAULT_MODEL = "scunet_color_real_psnr.pth"
 NAGI = "nagi_v2_l_ft2_final.pt"
 BLEND = f"{DEFAULT_MODEL}+{NAGI}"  # 70 % SCUNet + 30 % Nagi, see Blend
-RAW = {".arw", ".dng", ".nef", ".cr2", ".cr3"}
+# camera RAW that LibRaw reads: Sony, Nikon, Canon, Fujifilm, Olympus/OM, Panasonic, Pentax, Samsung, Sigma, Hasselblad, Phase One, Leica, Kodak, Minolta, Epson, Mamiya
+RAW = {".arw", ".srf", ".sr2", ".nef", ".nrw", ".cr2", ".cr3", ".crw", ".raf", ".orf", ".rw2", ".raw", ".rwl", ".pef", ".ptx",
+       ".srw", ".x3f", ".3fr", ".fff", ".iiq", ".mos", ".mef", ".mrw", ".erf", ".kdc", ".dcr", ".dng"}
 TIF = {".tif", ".tiff"}
-IMG = {".jpg", ".jpeg", ".png"} | TIF
+SAVE = {".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG", ".webp": "WEBP", ".heic": "HEIF", ".heif": "HEIF", ".avif": "AVIF"}  # written back as the same format
+IMG = set(SAVE) | TIF
 TILE = 2048  # 24 MP, RTX 3080, compiled: 6000x4000 splits into 6 windows; fp16 SCUNet 3.2 s vs 3.6 s at 1536
 TILE32 = 1024  # fp32 over 1536 doesn't fit 10 GB; 1024 measured fastest there (SCUNet 8.8 s, blend 18.5 s)
 # NVIDIA (CUDA) first, then Apple Silicon (MPS), else CPU (works, but minutes per photo)
@@ -229,7 +234,7 @@ def _norm(a):
     return np.clip(a.astype(np.float32) / scale, 0, 1)
 
 def load(f):
-    """-> (rgb float32 0..1, meta). meta = extra kwargs for saving a JPG (exif, icc_profile)."""
+    """-> (rgb float32 0..1, meta). meta = extra kwargs for saving (exif, icc_profile)."""
     f = Path(f); ext = f.suffix.lower()
     if ext in RAW:
         with rawpy.imread(str(f)) as r:  # shortcut: denoises after demosaic, a RAW-trained model would be better
@@ -283,7 +288,7 @@ def process(model, f, out, mix=1.0, quality=95, prec="auto", tile=TILE, gpu=cont
     dst = free_name(out, f.stem, ".tif" if ext in RAW else f.suffix)  # same extension as the original, case included
     try:
         if tif: tifffile.imwrite(dst, (res * 65535 + .5).astype(np.uint16), photometric="rgb")
-        else: Image.fromarray((res * 255 + .5).astype(np.uint8)).save(dst, "PNG" if ext == ".png" else "JPEG", **({} if ext == ".png" else {"quality": quality}), **meta)
+        else: Image.fromarray((res * 255 + .5).astype(np.uint8)).save(dst, SAVE[ext], **({} if ext == ".png" else {"quality": quality}), **meta)
     except BaseException:
         dst.unlink(missing_ok=True); raise  # don't leave the reserved empty file behind
     return dst, rgb, res
@@ -298,7 +303,7 @@ def main():
     a.add_argument("--mix", type=float, default=1.0, help="0..1, 1 = full denoise")
     a.add_argument("--quality", type=int, default=95)
     a.add_argument("--tile", type=int, default=TILE, help="tile size; bigger = faster but more VRAM")
-    a.add_argument("--prec", choices=("auto", "fp16", "fp32"), default="auto", help="auto = fp16 for JPG/PNG, fp32 for RAW/TIFF")
+    a.add_argument("--prec", choices=("auto", "fp16", "fp32"), default="auto", help="auto = fp16 for JPG/PNG/WebP/HEIC/AVIF, fp32 for RAW/TIFF")
     a = a.parse_args()
 
     if a.preset:

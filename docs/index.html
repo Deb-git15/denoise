@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Denoise: local AI photo denoising for Linux, Windows and macOS</title>
-<meta name="description" content="Drop in photos or whole folders and denoise them on your own GPU. JPG, PNG, TIFF and RAW. Nothing leaves your computer.">
+<meta name="description" content="Drop in photos or whole folders and denoise them on your own GPU. JPG, PNG, HEIC, WebP, AVIF, TIFF and RAW. Nothing leaves your computer.">
 <style>
 :root{--bg:#F7F6F3;--card:#FFFFFF;--line:#EAEAEA;--ink:#111111;--body:#2F3437;--mute:#787774;
   --sans:'SF Pro Display','Geist Sans','Helvetica Neue','Switzer',system-ui,sans-serif;--mono:'Geist Mono','SF Mono','JetBrains Mono',ui-monospace,monospace;color-scheme:light}
@@ -50,7 +50,7 @@ footer{margin-top:96px;padding-top:24px;border-top:1px solid var(--line);font-si
 
   <div class="hero">
     <h1>Denoise your photos on your own GPU</h1>
-    <p>Drop in photos or whole folders. Denoise runs them through AI models on your graphics card and saves the results in a new folder with the same structure. JPG, PNG, TIFF and RAW. Nothing leaves your computer.</p>
+    <p>Drop in photos or whole folders. Denoise runs them through AI models on your graphics card and saves the results in a new folder with the same structure. JPG, PNG, HEIC, WebP, AVIF, TIFF and RAW. Nothing leaves your computer.</p>
     <div class="cta"><a class="btn solid" href="#install">Install</a><a class="btn repo" href="https://github.com/">Source on GitHub</a></div>
   </div>
 
@@ -60,7 +60,7 @@ footer{margin-top:96px;padding-top:24px;border-top:1px solid var(--line);font-si
     <h2>Built for batches of real photos</h2>
     <p class="lead">Made for evenings of ISO 6400 shots: a few hundred photos in, clean files out, originals untouched.</p>
     <div class="grid">
-      <div class="card"><b>JPG, PNG, TIFF and RAW</b><p>ARW, DNG, NEF, CR2, CR3. Every file keeps its name and format, JPG with its EXIF and colour profile; RAW becomes a 16-bit TIFF.</p></div>
+      <div class="card"><b>JPG, PNG, HEIC, WebP, AVIF, TIFF and RAW</b><p>RAW from all common cameras: ARW, NEF, CR2, CR3, RAF, ORF, RW2, PEF, DNG and more. Every file keeps its name and format with its EXIF and colour profile; RAW becomes a 16-bit TIFF.</p></div>
       <div class="card"><b>Whole folders</b><p>Each run gets its own folder, <code>denoised/batch 2026-12-12 23-15/</code>, with the same subfolders as the source. A queue with a time estimate, stop at any time. Originals are never touched.</p></div>
       <div class="card"><b>Three modes</b><p>Fast, Balanced and Best quality. Balanced averages two models and measured best on camera noise; it needs the optional Nagi weights (non-commercial).</p></div>
       <div class="card"><b>Before and after</b><p>A comparison slider and a full-screen viewer that zooms down to single pixels.</p></div>

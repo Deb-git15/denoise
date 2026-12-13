@@ -12,7 +12,7 @@ Appka umí česky, anglicky, francouzsky, rusky a ukrajinsky. Jazyk se vybírá 
 
 ## Co umí
 
-- **JPG, PNG, TIFF i RAW** (ARW, DNG, NEF, CR2, CR3). Každý soubor si zachová název, příponu i formát (JPG i s EXIF a barevným profilem); RAW se zpátky zapsat nedá, uloží se jako 16bit TIFF.
+- **JPG, PNG, HEIC, WebP, AVIF, TIFF i RAW** ze všech běžných foťáků (Sony ARW, Nikon NEF, Canon CR2/CR3, Fujifilm RAF, Olympus ORF, Panasonic RW2, Pentax PEF, DNG a další, cokoli přečte LibRaw). Každý soubor si zachová název, příponu i formát, včetně EXIF a barevného profilu; RAW se zpátky zapsat nedá, uloží se jako 16bit TIFF.
 - **Dávky stovek fotek**: celé složky i s podsložkami, fronta s odhadem času, zastavení a pokračování kdykoli. Každé spuštění má vlastní složku se stejnou strukturou jako zdroj, originálů se nic nedotkne:
 
   ```
