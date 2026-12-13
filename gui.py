@@ -132,6 +132,24 @@ class H(BaseHTTPRequestHandler):
         else: subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(d)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         self.send(200, {"ok": True, "dir": str(d)})
 
+    def pick_dir(self, start):
+        """The system's folder dialog, for the output folder (a web page can't learn a real path itself)."""
+        start = start if Path(start).is_dir() else str(Path.home())
+        env = {**os.environ, "START": start}  # path goes in through the environment, never into the command text
+        if sys.platform == "win32":
+            cmd = ["powershell", "-NoProfile", "-STA", "-Command", "Add-Type -AssemblyName System.Windows.Forms; $d = New-Object System.Windows.Forms.FolderBrowserDialog;"
+                   " $d.SelectedPath = $env:START; $d.ShowNewFolderButton = $true; if ($d.ShowDialog() -eq 'OK') { $d.SelectedPath }"]
+        elif sys.platform == "darwin":
+            cmd = ["osascript", "-e", 'POSIX path of (choose folder default location (POSIX file (system attribute "START")))']
+        elif shutil.which("kdialog") and "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", ""):
+            cmd = ["kdialog", "--getexistingdirectory", start]
+        elif shutil.which("zenity"):
+            cmd = ["zenity", "--file-selection", "--directory", f"--filename={start.rstrip('/')}/"]
+        else:
+            return self.send(501, {"error": "no folder dialog (install zenity), type the path instead"})
+        r = subprocess.run(cmd, env=env, capture_output=True, text=True)
+        self.send(200, {"dir": r.stdout.strip().rstrip("/\\") or "" if r.returncode == 0 else ""})  # cancelled: empty
+
     def do_POST(self):
         if not self.trusted(): return
         data = self.body()  # read the upload first: replying early resets the connection and the page sees only "Failed to fetch"
@@ -140,6 +158,7 @@ class H(BaseHTTPRequestHandler):
         try:
             if u.path == "/api/full": return self.full(data)
             if u.path == "/api/open": return self.open_folder()
+            if u.path == "/api/pickdir": return self.pick_dir(q.get("start", [""])[0])
             if u.path != "/api/process": return self.send(404, {"error": "not found"})
             name = Path(q["name"][0]).name
             if not name: raise ValueError("missing file name")
