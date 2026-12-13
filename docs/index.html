@@ -155,7 +155,7 @@ footer a{color:var(--body)}
 <body>
 <header><div class="wrap">
   <a class="logo" href="#"><i></i>Denoise</a>
-  <nav><a class="hide" href="#features">Features</a><a class="hide" href="#numbers">Speed and quality</a><a href="#install">Install</a><a class="gh repo" href="https://github.com/Deb-git15/denoise">GitHub</a></nav>
+  <nav><a class="hide" href="#features">Features</a><a class="hide" href="#numbers">Speed and quality</a><a href="#install">Install</a><a class="gh repo" href="https://github.com/Deb-git15/photo-denoise">GitHub</a></nav>
 </div></header>
 
 <main class="wrap">
@@ -166,7 +166,7 @@ footer a{color:var(--body)}
     <p class="lead">Drop in a folder of high-ISO shots, JPG, HEIC or RAW. Denoise runs them through two AI models on your graphics card and saves clean copies. Nothing is uploaded, nothing is subscribed to.</p>
     <div class="cta">
       <a class="btn main" href="#install">Install Denoise</a>
-      <a class="btn ghost repo" href="https://github.com/Deb-git15/denoise">Read the code</a>
+      <a class="btn ghost repo" href="https://github.com/Deb-git15/photo-denoise">Read the code</a>
       <span class="fine">one copy-paste · about 5 minutes</span>
     </div>
     </div>
@@ -284,19 +284,19 @@ footer a{color:var(--body)}
   <div class="close rv">
     <p class="no">Your photos, your GPU</p>
     <h2>Rescue the shots you took in the dark</h2>
-    <div class="cta"><a class="btn main" href="#install">Install Denoise</a><a class="btn ghost repo" href="https://github.com/Deb-git15/denoise">Read the code</a></div>
+    <div class="cta"><a class="btn main" href="#install">Install Denoise</a><a class="btn ghost repo" href="https://github.com/Deb-git15/photo-denoise">Read the code</a></div>
   </div>
 
   <footer>
     <span>Code under MIT. SCUNet weights Apache-2.0. The optional Nagi weights are CC BY-NC 4.0, for non-commercial use, and are not included.</span>
-    <a class="repo" href="https://github.com/Deb-git15/denoise">GitHub</a>
+    <a class="repo" href="https://github.com/Deb-git15/photo-denoise">GitHub</a>
   </footer>
 </main>
 
 <script>
 // user.github.io/repo -> github.com/user/repo, so a fork's page links to the fork
 const host=location.hostname, seg=location.pathname.split('/')[1];
-let REPO='https://github.com/Deb-git15/denoise';
+let REPO='https://github.com/Deb-git15/photo-denoise';
 if(host.endsWith('.github.io')&&seg) REPO=`https://github.com/${host.split('.')[0]}/${seg}`;
 document.querySelectorAll('a.repo').forEach(a=>a.href=REPO);
 
@@ -317,9 +317,9 @@ document.querySelectorAll('.rv').forEach(e=>io.observe(e));
 
 // install commands
 const C={
-  linux:['Terminal',`<span class="c"># 1  uv</span>\ncurl -LsSf https://astral.sh/uv/install.sh | sh\n<span class="c"># 2  Denoise</span>\ngit clone ${REPO}.git\ncd denoise\n./install.sh`,'Denoise appears in your application menu and on the desktop, in its own window.'],
-  mac:['Terminal',`<span class="c"># 1  uv</span>\ncurl -LsSf https://astral.sh/uv/install.sh | sh\n<span class="c"># 2  Denoise</span>\ngit clone ${REPO}.git\ncd denoise\n./install.sh`,'Denoise.app lands in ~/Applications and opens in your browser. A small window with Stop quits it.'],
-  win:['PowerShell',`<span class="c"># 1  uv  (and Git from git-scm.com)</span>\npowershell -ExecutionPolicy Bypass -c "irm https://astral.sh/uv/install.ps1 | iex"\n<span class="c"># 2  Denoise</span>\ngit clone ${REPO}.git\ncd denoise\npowershell -ExecutionPolicy Bypass -File install.ps1`,'A Denoise shortcut lands on the desktop. It opens the app in your browser; closing its console window stops it.']};
+  linux:['Terminal',`<span class="c"># 1  uv</span>\ncurl -LsSf https://astral.sh/uv/install.sh | sh\n<span class="c"># 2  Denoise</span>\ngit clone ${REPO}.git\ncd photo-denoise\n./install.sh`,'Denoise appears in your application menu and on the desktop, in its own window.'],
+  mac:['Terminal',`<span class="c"># 1  uv</span>\ncurl -LsSf https://astral.sh/uv/install.sh | sh\n<span class="c"># 2  Denoise</span>\ngit clone ${REPO}.git\ncd photo-denoise\n./install.sh`,'Denoise.app lands in ~/Applications and opens in your browser. A small window with Stop quits it.'],
+  win:['PowerShell',`<span class="c"># 1  uv  (and Git from git-scm.com)</span>\npowershell -ExecutionPolicy Bypass -c "irm https://astral.sh/uv/install.ps1 | iex"\n<span class="c"># 2  Denoise</span>\ngit clone ${REPO}.git\ncd photo-denoise\npowershell -ExecutionPolicy Bypass -File install.ps1`,'A Denoise shortcut lands on the desktop. It opens the app in your browser; closing its console window stops it.']};
 const tabs=document.querySelectorAll('.os button');
 function show(os){tabs.forEach(b=>b.setAttribute('aria-selected',b.dataset.os===os));
   const [sh,cmd,open]=C[os]; document.getElementById('shell').textContent=sh; document.getElementById('cmd').innerHTML=cmd; document.getElementById('open').textContent=open}

@@ -117,8 +117,8 @@ Potřebuješ [uv](https://docs.astral.sh/uv/getting-started/installation/) (stá
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
-git clone https://github.com/Deb-git15/denoise.git
-cd denoise
+git clone https://github.com/Deb-git15/photo-denoise.git
+cd photo-denoise
 ./install.sh
 ```
 
@@ -130,8 +130,8 @@ Apple Silicon (M1 a novější), macOS 12.3 a novější:
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
-git clone https://github.com/Deb-git15/denoise.git
-cd denoise
+git clone https://github.com/Deb-git15/photo-denoise.git
+cd photo-denoise
 ./install.sh
 ```
 
@@ -143,8 +143,8 @@ Potřebuješ Windows 10/11, NVIDIA grafiku s aktuálním ovladačem (CUDA 13), [
 
 ```powershell
 powershell -ExecutionPolicy Bypass -c "irm https://astral.sh/uv/install.ps1 | iex"
-git clone https://github.com/Deb-git15/denoise.git
-cd denoise
+git clone https://github.com/Deb-git15/photo-denoise.git
+cd photo-denoise
 powershell -ExecutionPolicy Bypass -File install.ps1
 ```
 
