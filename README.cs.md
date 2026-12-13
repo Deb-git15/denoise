@@ -179,6 +179,16 @@ Server poslouchá jen na `127.0.0.1` a přijímá požadavky jen z vlastní str�
 | Velikost dlaždice | Fotka se počítá po kusech, aby se vešla do paměti grafiky. Větší = rychlejší, ale víc VRAM. Pod volbou je odhad pro tvůj model. |
 | Model | Viz níže. |
 
+## Když se něco pokazí
+
+V Nastavení je cesta k logu a systém, na kterém appka běží; **Ukázat** otevře jeho složku. Ten soubor pošli s popisem chyby: je v něm systém, grafika, chyby a názvy souborů, žádné fotky.
+
+| Systém | Log |
+|---|---|
+| Linux | `~/.cache/denoise/denoise.log` |
+| macOS | `~/Library/Logs/Denoise/denoise.log` |
+| Windows | `%LOCALAPPDATA%\Denoise\denoise.log` |
+
 ## Modely
 
 | Model | Na co | Licence vah |

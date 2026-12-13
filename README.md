@@ -180,6 +180,16 @@ The server listens on `127.0.0.1` only and accepts requests only from its own pa
 | Model | See below. |
 | Language | English, Français, Čeština, Русский, Українська. |
 
+## When something goes wrong
+
+Settings shows the log file and which system the app runs on; **Show** opens its folder. Send that file with a bug report: it holds the system, GPU, errors and file names, no photos.
+
+| System | Log |
+|---|---|
+| Linux | `~/.cache/denoise/denoise.log` |
+| macOS | `~/Library/Logs/Denoise/denoise.log` |
+| Windows | `%LOCALAPPDATA%\Denoise\denoise.log` |
+
 ## Models
 
 | Model | Good for | Weights licence |

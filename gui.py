@@ -34,6 +34,40 @@ PREV = Path(tempfile.mkdtemp(prefix="previews-", dir=cache))
 atexit.register(shutil.rmtree, PREV, True)
 signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))  # the launcher stops us with SIGTERM; run atexit cleanup
 
+def system_name():
+    """'Linux (CachyOS)', 'Windows 11 (26100)', 'macOS 15.2': for the log header and the Settings sheet."""
+    import platform
+    if sys.platform == "win32":
+        b = int(platform.version().split(".")[-1] or 0)
+        return f"Windows {'11' if b >= 22000 else platform.release()} ({b})"
+    if sys.platform == "darwin": return f"macOS {platform.mac_ver()[0]} ({platform.machine()})"
+    try: return f"Linux ({platform.freedesktop_os_release().get('PRETTY_NAME', '?')})"
+    except OSError: return "Linux"
+
+# the log people can send when something breaks: same place on every start, per system convention
+LOGDIR = (Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "Denoise" if sys.platform == "win32"
+          else Path.home() / "Library" / "Logs" / "Denoise" if sys.platform == "darwin" else cache)
+LOGDIR.mkdir(parents=True, exist_ok=True)
+LOG = LOGDIR / "denoise.log"
+if LOG.exists() and LOG.stat().st_size > 2_000_000: LOG.replace(LOG.with_suffix(".old.log"))  # keep it small enough to e-mail
+class Tee:
+    """Console output also goes to the log (Windows has no launcher that could redirect it)."""
+    def __init__(self, *outs): self.outs = [o for o in outs if o]
+    def write(self, x):
+        for o in self.outs: o.write(x); o.flush()
+        return len(x)
+    def flush(self): pass
+_log = open(LOG, "a", encoding="utf-8", errors="replace")
+sys.stdout, sys.stderr = Tee(sys.__stdout__, _log), Tee(sys.__stderr__, _log)
+print(f"\n=== Denoise {time.strftime('%Y-%m-%d %H:%M:%S')} | {system_name()} | Python {sys.version.split()[0]} | torch {torch.__version__} | "
+      f"{denoise.DEV.type}{': ' + torch.cuda.get_device_name(0) + ', driver CUDA ' + str(torch.version.cuda) if denoise.DEV.type == 'cuda' else ''}", flush=True)
+
+def reveal(path):
+    """Show a file or folder in the system file manager."""
+    if sys.platform == "win32": subprocess.Popen(["explorer", f"/select,{path}"] if path.is_file() else ["explorer", str(path)])
+    elif sys.platform == "darwin": subprocess.Popen(["open", "-R", str(path)] if path.is_file() else ["open", str(path)])
+    else: subprocess.Popen(["xdg-open", str(path.parent if path.is_file() else path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
 def save_preview(rgb, dst, maxside=None):
     im = Image.fromarray((np.clip(rgb, 0, 1) * 255 + .5).astype(np.uint8))
     if maxside: im.thumbnail((maxside, maxside))
@@ -111,7 +145,7 @@ class H(BaseHTTPRequestHandler):
             self.send(200, (HERE / "index.html").read_bytes(), "text/html; charset=utf-8")  # bytes: Windows would decode it as cp1252 and fail
         elif path == "/api/config":
             self.send(200, {"out": DEFAULT_OUT, "tile": denoise.TILE, "vram": denoise.mem_gb(), "device": denoise.DEV.type,
-                            "raw": sorted(denoise.RAW), "img": sorted(denoise.IMG), "gpu": torch.cuda.get_device_name(0).removeprefix("NVIDIA ").removeprefix("GeForce ") if denoise.DEV.type == "cuda" else "",
+                            "log": str(LOG), "os": system_name(), "raw": sorted(denoise.RAW), "img": sorted(denoise.IMG), "gpu": torch.cuda.get_device_name(0).removeprefix("NVIDIA ").removeprefix("GeForce ") if denoise.DEV.type == "cuda" else "",
                             "models": [{"file": n, **{k: v for k, v in CFG["models"].get(n, {}).items() if k in ("title", "note")}} for n in NAMES],
                             "presets": [{"id": k, "model": m, "tta": t, **{a: v for a, v in next(p for p in CFG["presets"] if p.get("id") == k).items() if a in ("title", "note")}}
                                         for k, (m, t) in PRESETS.items()]})
@@ -146,8 +180,7 @@ class H(BaseHTTPRequestHandler):
         """Show the latest batch folder in the file manager. Only that folder: the page can't name a path."""
         d = LAST.get("dir")
         if not d or not d.is_dir(): return self.send(404, {"error": "nothing saved yet"})
-        if sys.platform == "win32": os.startfile(d)  # noqa: only exists on Windows
-        else: subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open", str(d)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        reveal(d)
         self.send(200, {"ok": True, "dir": str(d)})
 
     def pick_dir(self, start):
@@ -176,6 +209,7 @@ class H(BaseHTTPRequestHandler):
         try:
             if u.path == "/api/full": return self.full(data)
             if u.path == "/api/open": return self.open_folder()
+            if u.path == "/api/openlog": reveal(LOG); return self.send(200, {"ok": True})
             if u.path == "/api/pickdir": return self.pick_dir(q.get("start", [""])[0])
             if u.path != "/api/process": return self.send(404, {"error": "not found"})
             name = Path(q["name"][0]).name
