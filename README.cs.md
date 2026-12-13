@@ -159,7 +159,7 @@ uv run --python 3.12 --index https://download.pytorch.org/whl/cu132 --with "trit
 ## Spuštění
 
 - **Z nabídky / plochy**: ikona Denoise.
-- **V prohlížeči**: `uv run gui.py` (otevře http://127.0.0.1:8765).
+- **V prohlížeči**: `uv run gui.py` (otevře http://127.0.0.1:8765; když ten port drží jiný program, další volný až po 8774, nebo nastav `DENOISE_PORT`).
 - **Z příkazové řádky**, bez okna:
 
 ```bash

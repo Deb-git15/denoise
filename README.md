@@ -159,7 +159,7 @@ uv run --python 3.12 --index https://download.pytorch.org/whl/cu132 --with "trit
 ## Running
 
 - **From the menu / desktop**: the Denoise icon.
-- **In a browser**: `uv run gui.py` (opens http://127.0.0.1:8765).
+- **In a browser**: `uv run gui.py` (opens http://127.0.0.1:8765; if another program holds that port, the next free one up to 8774, or set `DENOISE_PORT`).
 - **From the command line**, without a window:
 
 ```bash

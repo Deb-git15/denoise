@@ -1,13 +1,13 @@
 """README screenshots from the real app window (GTK4 + WebKitGTK, same as window.py).
 Needs the server running (uv run gui.py --no-browser). Usage: python3 tools/screenshots.py PHOTO [PHOTO ...]
 Writes docs/screenshot-{main,viewer,light}.png. Uses a throwaway browser profile: your app settings stay untouched."""
-import base64, json, shutil, sys, tempfile
+import base64, json, os, shutil, sys, tempfile
 from pathlib import Path
 import gi
 gi.require_version("Gtk", "4.0"); gi.require_version("WebKit", "6.0")
 from gi.repository import GLib, Gtk, WebKit
 
-URL = "http://127.0.0.1:8765"
+URL = f"http://127.0.0.1:{os.environ.get('DENOISE_PORT', 8765)}"
 DOCS = Path(__file__).resolve().parent.parent / "docs"
 PHOTOS = [Path(p) for p in sys.argv[1:]] or sys.exit(__doc__)
 WORK = tempfile.mkdtemp(prefix="denoise-shots-")  # server writes the results here; removed at the end

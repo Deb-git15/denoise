@@ -265,7 +265,7 @@ en:{queue:'Queue',newBatch:'New batch',side:'Move panel to the other side',openO
  estNoFit:v=>`does not fit in ${v} GB VRAM, the app will shrink the tile`,tight:' (tight: with other apps on the GPU the app may shrink the tile)',
  estLine:(s,t,g,v)=>`~${s} s per 24 MP, 400 photos ~${t}, VRAM ${g} of ${v} GB`,
  done:(d,t)=>`<b>${d}</b> / ${t} done`,errs:e=>` · <b>${e}</b> errors`,left:x=>` · about <b>${x}</b> left`,finishing:' · finishing photos in progress',waiting:q=>` · ${q} waiting to start`,finished:' · queue finished',
- stWait:'Waiting',stProc:'Processing',stDone:'Done',stErr:'Error',noResp:'server did not respond',fullTitle:'Full screen',viewFail:'Could not open the preview: ',loadFail:'Could not load the preview.',
+ stWait:'Waiting',stProc:'Processing',stDone:'Done',stErr:'Error',noResp:'the Denoise server is not running (closed, or another program took its port); close the app and start it again',fullTitle:'Full screen',viewFail:'Could not open the preview: ',loadFail:'Could not load the preview.',
  dec:'.',u:['h','min','s']},
 fr:{queue:'File',newBatch:'Nouveau lot',side:'Déplacer le panneau de l’autre côté',openOut:'Ouvrir le dossier',estCpu:' Aucun GPU utilisable : l’application tourne sur le processeur, plusieurs minutes par photo. NVIDIA : RTX série 20 ou plus récente avec pilote 580+ ; Mac : Apple Silicon.',estOther:' Mesuré sur une RTX 3080 ; sur cet ordinateur ce sera plus lent.',dropP:'Déposez ici des photos ou des dossiers entiers',dropSmall:'JPG, PNG, HEIC, WebP, AVIF, TIFF et RAW de tous les appareils courants. Les dossiers sont parcourus avec leurs sous-dossiers. Vous pouvez les déposer n’importe où dans la fenêtre.',
  pickFiles:'Choisir des fichiers',pickDir:'Choisir un dossier',clear:'Vider la file',clearTitle:'Retire les photos de la liste, les fichiers sur le disque restent',stop:'Arrêter',run:'Lancer',
@@ -278,7 +278,7 @@ fr:{queue:'File',newBatch:'Nouveau lot',side:'Déplacer le panneau de l’autre 
  estNoFit:v=>`ne tient pas dans ${v} Go de VRAM, l’application réduira la tuile`,tight:' (juste : avec d’autres applications sur le GPU, l’application peut réduire la tuile)',
  estLine:(s,t,g,v)=>`~${s} s pour 24 Mpx, 400 photos ~${t}, VRAM ${g} sur ${v} Go`,
  done:(d,t)=>`<b>${d}</b> / ${t} terminées`,errs:e=>` · <b>${e}</b> erreurs`,left:x=>` · reste environ <b>${x}</b>`,finishing:' · finalisation des photos en cours',waiting:q=>` · ${q} en attente`,finished:' · file terminée',
- stWait:'En attente',stProc:'En cours',stDone:'Terminé',stErr:'Erreur',noResp:'le serveur n’a pas répondu',fullTitle:'Plein écran',viewFail:'Impossible d’ouvrir l’aperçu : ',loadFail:'Impossible de charger l’aperçu.',
+ stWait:'En attente',stProc:'En cours',stDone:'Terminé',stErr:'Erreur',noResp:'le serveur Denoise ne tourne pas (fermé, ou un autre programme a pris son port) ; fermez l’application et relancez-la',fullTitle:'Plein écran',viewFail:'Impossible d’ouvrir l’aperçu : ',loadFail:'Impossible de charger l’aperçu.',
  dec:',',u:['h','min','s']},
 cs:{queue:'Fronta',newBatch:'Nová dávka',side:'Přesunout panel na druhou stranu',openOut:'Otevřít složku',estCpu:' Nenašla se použitelná grafika, appka běží na procesoru: minuty na fotku. NVIDIA potřebuje řadu RTX 20 nebo novější s ovladačem 580+, Mac čip Apple Silicon.',estOther:' Změřeno na RTX 3080; na tomto počítači to bude pomalejší.',dropP:'Přetáhni sem fotky nebo celé složky',dropSmall:'JPG, PNG, HEIC, WebP, AVIF, TIFF a RAW ze všech běžných foťáků. Složky se projdou včetně podsložek. Pustit je můžeš kamkoli do okna.',
  pickFiles:'Vybrat soubory',pickDir:'Vybrat složku',clear:'Vymazat frontu',clearTitle:'Odebere fotky ze seznamu, soubory na disku zůstanou',stop:'Zastavit',run:'Spustit',
@@ -291,7 +291,7 @@ cs:{queue:'Fronta',newBatch:'Nová dávka',side:'Přesunout panel na druhou stra
  estNoFit:v=>`nevejde se do ${v} GB VRAM, appka sama zmenší dlaždici`,tight:' (těsně, s jinými aplikacemi na grafice může appka zmenšit dlaždici)',
  estLine:(s,t,g,v)=>`~${s} s na 24 MP, 400 fotek ~${t}, VRAM ${g} z ${v} GB`,
  done:(d,t)=>`<b>${d}</b> / ${t} hotovo`,errs:e=>` · <b>${e}</b> chyb`,left:x=>` · zbývá asi <b>${x}</b>`,finishing:' · dokončuji rozpracované',waiting:q=>` · ${q} čeká na spuštění`,finished:' · fronta dokončena',
- stWait:'Čeká',stProc:'Zpracovává se',stDone:'Hotovo',stErr:'Chyba',noResp:'server neodpověděl',fullTitle:'Na celou obrazovku',viewFail:'Náhled se nepodařilo otevřít: ',loadFail:'Náhled se nepodařilo načíst.',
+ stWait:'Čeká',stProc:'Zpracovává se',stDone:'Hotovo',stErr:'Chyba',noResp:'server Denoise neběží (zavřený, nebo jeho port zabral jiný program), zavři appku a spusť ji znovu',fullTitle:'Na celou obrazovku',viewFail:'Náhled se nepodařilo otevřít: ',loadFail:'Náhled se nepodařilo načíst.',
  dec:',',u:['h','min','s']},
 ru:{queue:'Очередь',newBatch:'Новая партия',side:'Переместить панель на другую сторону',openOut:'Открыть папку',estCpu:' Подходящая видеокарта не найдена, приложение работает на процессоре: минуты на фото. NVIDIA: RTX 20-й серии или новее с драйвером 580+; Mac: Apple Silicon.',estOther:' Измерено на RTX 3080; на этом компьютере будет медленнее.',dropP:'Перетащите сюда фото или целые папки',dropSmall:'JPG, PNG, HEIC, WebP, AVIF, TIFF и RAW всех распространённых камер. Папки просматриваются вместе с подпапками. Бросать можно в любое место окна.',
  pickFiles:'Выбрать файлы',pickDir:'Выбрать папку',clear:'Очистить очередь',clearTitle:'Убирает фото из списка, файлы на диске остаются',stop:'Остановить',run:'Запустить',
@@ -304,7 +304,7 @@ ru:{queue:'Очередь',newBatch:'Новая партия',side:'Переме
  estNoFit:v=>`не помещается в ${v} ГБ видеопамяти, приложение само уменьшит плитку`,tight:' (впритык: с другими приложениями на видеокарте приложение может уменьшить плитку)',
  estLine:(s,t,g,v)=>`~${s} с на 24 Мп, 400 фото ~${t}, видеопамять ${g} из ${v} ГБ`,
  done:(d,t)=>`<b>${d}</b> / ${t} готово`,errs:e=>` · ошибок: <b>${e}</b>`,left:x=>` · осталось около <b>${x}</b>`,finishing:' · завершаю начатые',waiting:q=>` · ожидают запуска: ${q}`,finished:' · очередь завершена',
- stWait:'Ожидает',stProc:'Обработка',stDone:'Готово',stErr:'Ошибка',noResp:'сервер не ответил',fullTitle:'Во весь экран',viewFail:'Не удалось открыть просмотр: ',loadFail:'Не удалось загрузить просмотр.',
+ stWait:'Ожидает',stProc:'Обработка',stDone:'Готово',stErr:'Ошибка',noResp:'сервер Denoise не работает (закрыт или его порт занят другой программой); закройте приложение и запустите снова',fullTitle:'Во весь экран',viewFail:'Не удалось открыть просмотр: ',loadFail:'Не удалось загрузить просмотр.',
  dec:',',u:['ч','мин','с']},
 uk:{queue:'Черга',newBatch:'Нова партія',side:'Перемістити панель на інший бік',openOut:'Відкрити теку',estCpu:' Придатної відеокарти не знайдено, застосунок працює на процесорі: хвилини на фото. NVIDIA: RTX 20-ї серії або новіша з драйвером 580+; Mac: Apple Silicon.',estOther:' Виміряно на RTX 3080; на цьому комп’ютері буде повільніше.',dropP:'Перетягніть сюди фото або цілі теки',dropSmall:'JPG, PNG, HEIC, WebP, AVIF, TIFF і RAW усіх поширених камер. Теки переглядаються разом із підтеками. Кидати можна будь-куди у вікно.',
  pickFiles:'Вибрати файли',pickDir:'Вибрати теку',clear:'Очистити чергу',clearTitle:'Прибирає фото зі списку, файли на диску залишаються',stop:'Зупинити',run:'Запустити',
@@ -317,7 +317,7 @@ uk:{queue:'Черга',newBatch:'Нова партія',side:'Перемісти
  estNoFit:v=>`не вміщується в ${v} ГБ відеопам’яті, застосунок сам зменшить плитку`,tight:' (впритул: з іншими застосунками на відеокарті застосунок може зменшити плитку)',
  estLine:(s,t,g,v)=>`~${s} с на 24 Мп, 400 фото ~${t}, відеопам’ять ${g} з ${v} ГБ`,
  done:(d,t)=>`<b>${d}</b> / ${t} готово`,errs:e=>` · помилок: <b>${e}</b>`,left:x=>` · залишилось близько <b>${x}</b>`,finishing:' · завершую розпочаті',waiting:q=>` · чекають запуску: ${q}`,finished:' · черга завершена',
- stWait:'Чекає',stProc:'Обробка',stDone:'Готово',stErr:'Помилка',noResp:'сервер не відповів',fullTitle:'На весь екран',viewFail:'Не вдалося відкрити перегляд: ',loadFail:'Не вдалося завантажити перегляд.',
+ stWait:'Чекає',stProc:'Обробка',stDone:'Готово',stErr:'Помилка',noResp:'сервер Denoise не працює (закритий або його порт зайняла інша програма); закрийте застосунок і запустіть знову',fullTitle:'На весь екран',viewFail:'Не вдалося відкрити перегляд: ',loadFail:'Не вдалося завантажити перегляд.',
  dec:',',u:['год','хв','с']}};
 let lang=L[localStorage.lang]?localStorage.lang:'en';
 const T=(k,...a)=>{const v=L[lang][k]??L.en[k];return typeof v==='function'?v(...a):v};
@@ -471,11 +471,12 @@ async function worker(){
     try{
       const q=new URLSearchParams({name:it.f.name,rel:it.f.rel||'',mix:mix.value/100,out:$('#out').value,model,prec:$('#prec').value,tile:$('#tile').value,tta,batch});
       const r=await fetch('/api/process?'+q,{method:'POST',body:it.f});
-      const d=await r.json().catch(()=>({error:T('noResp')+' ('+r.status+')'})); if(!r.ok||d.error) throw new Error(d.error||r.status);
+      const d=await r.json().catch(()=>({error:T('noResp')+' (HTTP '+r.status+')'})); if(!r.ok||d.error) throw new Error(d.error||r.status);  // not JSON: another program answers on our port
       it.id=d.id; it.dst=d.out; it.secs=d.secs??(performance.now()-t)/1000;
       st.className='tag ok st'; st.dataset.t='stDone'; st.textContent=T('stDone'); it.el.querySelector('.t').textContent=it.secs.toFixed(1)+' s'; it.el.classList.add('done');
       if(!active) show(it,false);  // the first finished photo goes on top automatically
-    }catch(e){it.err=e.message; st.className='tag err st'; st.dataset.t='stErr'; st.textContent=T('stErr'); it.el.title=e.message; it.el.querySelector('.t').textContent=''; it.el.querySelector('.name').textContent=it.f.name+' – '+e.message}
+    }catch(e){if(e instanceof TypeError) e=new Error(T('noResp'));  // fetch itself failed: nothing listens on the port
+      it.err=e.message; st.className='tag err st'; st.dataset.t='stErr'; st.textContent=T('stErr'); it.el.title=e.message; it.el.querySelector('.t').textContent=''; it.el.querySelector('.name').textContent=it.f.name+' – '+e.message}
     it.busy=false;
   }
   busy--; summary();

@@ -16,8 +16,8 @@ from PIL import Image
 import denoise
 
 HERE = Path(__file__).parent
-PORT = 8765
-HOSTS = {f"127.0.0.1:{PORT}", f"localhost:{PORT}"}
+PORT = int(os.environ.get("DENOISE_PORT", 8765))  # the launcher sets it when 8765 is taken by another program
+HOSTS = set()  # filled once the port is bound: the Host/Origin the page may use
 DEFAULT_OUT = str(Path.home() / "Pictures" / "denoised")
 lock = threading.Lock()  # one image on the GPU at a time; reading/saving JPGs runs outside it (the page sends 2 photos at once)
 model, model_name = None, None
@@ -176,13 +176,21 @@ class H(BaseHTTPRequestHandler):
                 save_preview(a, PREV / f"{uid}_{tag}s.jpg", 1400)
             self.send(200, {"out": str(dst), "id": uid, "secs": round(time.perf_counter() - t0 - sum(waited), 2)})  # work only, not queueing
         except Exception as e:
+            import traceback; traceback.print_exc()  # into the launcher's log (~/.cache/denoise-app.log): the page only shows the message
             self.send(400, {"error": str(e)})
 
 if __name__ == "__main__":
     if not NAMES: raise SystemExit("no model weights in models/ (run ./install.sh)")
-    srv = ThreadingHTTPServer(("127.0.0.1", PORT), H)  # loopback only; bind before loading the model so a busy port fails fast
-    for d in cache.glob("previews-*"):  # left by a killed run (closing the console on Windows skips atexit); safe: we own the port
-        if d != PREV: shutil.rmtree(d, True)
+    for port in [PORT] if "DENOISE_PORT" in os.environ else range(PORT, PORT + 10):  # 8765 taken by another program: the next free one
+        try:
+            srv = ThreadingHTTPServer(("127.0.0.1", port), H); PORT = port; break  # loopback only; bind before the model loads: a busy port fails fast
+        except OSError as e:
+            busy = e
+    else:
+        raise SystemExit(f"port {PORT} is in use by another program ({busy}); set DENOISE_PORT to a free one")
+    HOSTS.update({f"127.0.0.1:{PORT}", f"localhost:{PORT}"})
+    for d in cache.glob("previews-*"):  # left by a killed run (closing the console on Windows skips atexit)
+        if d != PREV and time.time() - d.stat().st_mtime > 2 * 86400: shutil.rmtree(d, True)  # old only: another copy may be running
     threading.Thread(target=warm_up, daemon=True).start()  # the window opens meanwhile; the first photo waits for the lock
     print(f"http://127.0.0.1:{PORT}  ({denoise.DEV.type})", flush=True)
     if denoise.DEV.type == "cpu":

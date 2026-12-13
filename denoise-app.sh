@@ -2,7 +2,6 @@
 # Desktop launcher for Linux and macOS: starts the server (if needed), opens the app, stops the server when you close it.
 SELF="$(readlink -f "$0" 2>/dev/null || echo "$0")"  # follow a symlinked launcher; older macOS readlink has no -f
 DIR="$(cd "$(dirname "$SELF")" && pwd -P)"
-URL=http://127.0.0.1:8765
 LOG="${XDG_CACHE_HOME:-$HOME/.cache}/denoise-app.log"
 MAC=; [ "$(uname -s)" = Darwin ] && MAC=1
 # desktop sessions and Finder start apps with a minimal PATH: look where uv's installer and Homebrew put it
@@ -18,14 +17,20 @@ say() {  # $1 = error|info, $2 = text; no terminal behind a desktop icon, so use
 }
 fail() { say error "$1\n\nDetails: $LOG"; exit 1; }
 
-started=
-if ! curl -fs -m 5 "$URL/api/config" >/dev/null; then
+# a Denoise server answers /api/config with its modes; another program on the port does not
+ours() { curl -fs -m 5 "http://127.0.0.1:$1/api/config" 2>/dev/null | grep -q '"presets"'; }
+started= URL=
+for p in $(seq 8765 8774); do ours $p && URL=http://127.0.0.1:$p && break; done  # already running: reuse it
+if [ -z "$URL" ]; then
   [ -x "$UV" ] || fail "uv is missing (https://docs.astral.sh/uv/)."
-  (cd "$DIR" && exec "$UV" run --python 3.12 gui.py --no-browser) >"$LOG" 2>&1 &
+  PORT=; for p in $(seq 8765 8774); do (exec 3<>"/dev/tcp/127.0.0.1/$p") 2>/dev/null || { PORT=$p; break; }; done  # first port nobody listens on
+  [ -n "$PORT" ] || fail "Ports 8765 to 8774 are all in use by other programs."
+  URL=http://127.0.0.1:$PORT
+  (cd "$DIR" && DENOISE_PORT=$PORT exec "$UV" run --python 3.12 gui.py --no-browser) >"$LOG" 2>&1 &
   SRV=$!; started=1
   # first start may install packages: wait as long as the server process is alive
-  until curl -fs -m 5 "$URL/api/config" >/dev/null; do
-    kill -0 "$SRV" 2>/dev/null || fail "The app server did not start (port 8765 in use, or no model in models/?)."
+  until ours $PORT; do
+    kill -0 "$SRV" 2>/dev/null || fail "The app server did not start (no model in models/?)."
     sleep 1
   done
 fi
