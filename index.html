@@ -188,6 +188,23 @@ aside.enter{animation:slidein .65s cubic-bezier(.2,.9,.25,1.04)}
 #view .sp{flex:1}
 #view .vl{position:absolute;bottom:16px;font:12px/20px var(--sans);background:rgba(15,15,16,.72);color:#ededed;padding:4px 10px;border-radius:8px;z-index:3;pointer-events:none}
 #view kbd{color:#ededed;box-shadow:0 0 0 1px rgba(237,237,237,.2)}
+
+/* one motion language everywhere (same springs as the sheets): press, appear, open, theme */
+:root{--spring:cubic-bezier(.2,.9,.25,1.05)}
+button{transition:background-color .2s ease,color .2s ease,box-shadow .2s ease,opacity .2s ease,transform .3s var(--spring)}
+button:active{transform:scale(.96)}
+body,aside,.hdr,.drop,.cmp,.item,select,input[type=text],.pick,.mopt,.sheet{transition:background-color .3s ease,color .3s ease,box-shadow .3s ease}
+.mlist:not([hidden])>*{opacity:0;animation:rise .35s var(--spring) forwards}
+.mlist>:nth-child(2){animation-delay:40ms}.mlist>:nth-child(3){animation-delay:80ms}.mlist>:nth-child(4){animation-delay:120ms}.mlist>:nth-child(n+5){animation-delay:160ms}
+.item{animation:rise .35s var(--spring) backwards}
+#top.on{animation:pop .45s var(--spring)}
+.drop{animation:fade .3s ease}
+.sum:not([hidden]),.sum button:not([hidden]),.prog:not([hidden]){animation:rise .3s var(--spring) backwards}
+.tag.st{transition:color .25s ease}
+#view.on{animation:fade .25s ease}
+#view.on .bar2{animation:rise .35s var(--spring) backwards .05s}
+.hint,#presetNote,#tileEst{transition:color .3s ease}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
