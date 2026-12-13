@@ -82,7 +82,6 @@ main{grid-area:main;min-width:0;display:flex;flex-direction:column}
 .sum #sumt{margin-right:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .sum b{color:var(--t1);font-weight:500}
 .sum button{font-family:var(--sans)}
-#addPh{margin-left:auto}.sum:not([hidden])+#addPh{margin-left:0}
 .prog{position:absolute;left:0;right:0;bottom:-1px;height:2px;overflow:hidden}
 .prog i{display:block;height:100%;transform-origin:0;transform:scaleX(0);background:var(--amber);transition:transform .3s var(--ease)}
 .work{padding:24px;display:flex;flex-direction:column;gap:24px}
@@ -100,8 +99,11 @@ main{grid-area:main;min-width:0;display:flex;flex-direction:column}
 .drop .lb{position:absolute;bottom:16px;font-size:12px;color:var(--t3)}
 .drop .lb.l{left:20px}.drop .lb.r{right:20px}
 .drop.over{box-shadow:0 0 0 1px var(--amber)}
-.drop.small{display:none}
-.drop.small.over{display:grid;position:fixed;inset:24px;height:auto;z-index:8;background:color-mix(in srgb,var(--well) 92%,transparent)}
+/* once a photo is shown the drop area shrinks to one line under it */
+.drop.small{height:auto;min-height:0}
+.drop.small::before,.drop.small i,.drop.small small,.drop.small .lb{display:none}
+.drop.small .inv{display:flex;align-items:center;gap:16px;max-width:none;padding:12px 16px}
+.drop.small p{font-size:13px;color:var(--t2)}.drop.small .btns{margin:0}
 #top{display:none}#top.on{display:block}
 .thead{display:flex;align-items:center;gap:12px;margin-bottom:12px;min-width:0}
 .name{font:12px var(--mono);color:var(--t1);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -157,7 +159,6 @@ main{grid-area:main;min-width:0;display:flex;flex-direction:column}
   <header class="hdr">
     <h1 id="ttl"></h1>
     <div class="sum" id="sum" hidden><span id="sumt"></span><button id="openOut" data-t="openOut" hidden></button><button id="clear" data-t="clear" data-tt="clearTitle"></button><button id="stop" data-t="stop"></button><button id="run" class="solid" data-t="run"></button></div>
-    <button id="addPh"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span data-t="addPh"></span></button>
     <div class="prog" id="progw" hidden><i id="prog"></i></div>
   </header>
   <div class="work">
@@ -251,7 +252,7 @@ let batch='', models=[], model='', vram=10, device='cuda', presets=[], tta=1;
 /* ---- languages: first start asks in English, choice kept in localStorage.lang ---- */
 const LANGS={en:'English',fr:'Français',cs:'Čeština',ru:'Русский',uk:'Українська'};
 const L={
-en:{addPh:'Add photos',queue:'Queue',newBatch:'New batch',side:'Move panel to the other side',openOut:'Open folder',estCpu:' No usable GPU found, so the app runs on the CPU: minutes per photo. NVIDIA needs an RTX 20 series or newer with driver 580+; a Mac needs Apple Silicon.',estOther:' Measured on an RTX 3080; on this computer it will be slower.',dropP:'Drop photos or whole folders here',dropSmall:'JPG, PNG, TIFF, ARW, DNG. Folders are scanned including subfolders. You can drop them anywhere in the window.',
+en:{queue:'Queue',newBatch:'New batch',side:'Move panel to the other side',openOut:'Open folder',estCpu:' No usable GPU found, so the app runs on the CPU: minutes per photo. NVIDIA needs an RTX 20 series or newer with driver 580+; a Mac needs Apple Silicon.',estOther:' Measured on an RTX 3080; on this computer it will be slower.',dropP:'Drop photos or whole folders here',dropSmall:'JPG, PNG, TIFF, ARW, DNG. Folders are scanned including subfolders. You can drop them anywhere in the window.',
  pickFiles:'Choose files',pickDir:'Choose folder',clear:'Clear queue',clearTitle:'Removes photos from the list, files on disk stay',stop:'Stop',run:'Start',
  preset:'Mode',strength:'Denoise strength',strengthHint:'Below 100 % some of the original grain comes back so the photo does not look plastic. Processing time does not depend on it.',
  tile:'Tile size',rec:'recommended',out:'Output folder',model:'Model',loading:'Loading…',prec:'Precision',
@@ -264,7 +265,7 @@ en:{addPh:'Add photos',queue:'Queue',newBatch:'New batch',side:'Move panel to th
  done:(d,t)=>`<b>${d}</b> / ${t} done`,errs:e=>` · <b>${e}</b> errors`,left:x=>` · about <b>${x}</b> left`,finishing:' · finishing photos in progress',waiting:q=>` · ${q} waiting to start`,finished:' · queue finished',
  stWait:'Waiting',stProc:'Processing',stDone:'Done',stErr:'Error',noResp:'server did not respond',fullTitle:'Full screen',viewFail:'Could not open the preview: ',loadFail:'Could not load the preview.',
  dec:'.',u:['h','min','s']},
-fr:{addPh:'Ajouter des photos',queue:'File',newBatch:'Nouveau lot',side:'Déplacer le panneau de l’autre côté',openOut:'Ouvrir le dossier',estCpu:' Aucun GPU utilisable : l’application tourne sur le processeur, plusieurs minutes par photo. NVIDIA : RTX série 20 ou plus récente avec pilote 580+ ; Mac : Apple Silicon.',estOther:' Mesuré sur une RTX 3080 ; sur cet ordinateur ce sera plus lent.',dropP:'Déposez ici des photos ou des dossiers entiers',dropSmall:'JPG, PNG, TIFF, ARW, DNG. Les dossiers sont parcourus avec leurs sous-dossiers. Vous pouvez les déposer n’importe où dans la fenêtre.',
+fr:{queue:'File',newBatch:'Nouveau lot',side:'Déplacer le panneau de l’autre côté',openOut:'Ouvrir le dossier',estCpu:' Aucun GPU utilisable : l’application tourne sur le processeur, plusieurs minutes par photo. NVIDIA : RTX série 20 ou plus récente avec pilote 580+ ; Mac : Apple Silicon.',estOther:' Mesuré sur une RTX 3080 ; sur cet ordinateur ce sera plus lent.',dropP:'Déposez ici des photos ou des dossiers entiers',dropSmall:'JPG, PNG, TIFF, ARW, DNG. Les dossiers sont parcourus avec leurs sous-dossiers. Vous pouvez les déposer n’importe où dans la fenêtre.',
  pickFiles:'Choisir des fichiers',pickDir:'Choisir un dossier',clear:'Vider la file',clearTitle:'Retire les photos de la liste, les fichiers sur le disque restent',stop:'Arrêter',run:'Lancer',
  preset:'Mode',strength:'Force du débruitage',strengthHint:'En dessous de 100 %, une partie du grain d’origine revient pour que la photo ne paraisse pas plastique. Le temps de traitement n’en dépend pas.',
  tile:'Taille des tuiles',rec:'recommandé',out:'Dossier de sortie',model:'Modèle',loading:'Chargement…',prec:'Précision du calcul',
@@ -277,7 +278,7 @@ fr:{addPh:'Ajouter des photos',queue:'File',newBatch:'Nouveau lot',side:'Déplac
  done:(d,t)=>`<b>${d}</b> / ${t} terminées`,errs:e=>` · <b>${e}</b> erreurs`,left:x=>` · reste environ <b>${x}</b>`,finishing:' · finalisation des photos en cours',waiting:q=>` · ${q} en attente`,finished:' · file terminée',
  stWait:'En attente',stProc:'En cours',stDone:'Terminé',stErr:'Erreur',noResp:'le serveur n’a pas répondu',fullTitle:'Plein écran',viewFail:'Impossible d’ouvrir l’aperçu : ',loadFail:'Impossible de charger l’aperçu.',
  dec:',',u:['h','min','s']},
-cs:{addPh:'Přidat fotky',queue:'Fronta',newBatch:'Nová dávka',side:'Přesunout panel na druhou stranu',openOut:'Otevřít složku',estCpu:' Nenašla se použitelná grafika, appka běží na procesoru: minuty na fotku. NVIDIA potřebuje řadu RTX 20 nebo novější s ovladačem 580+, Mac čip Apple Silicon.',estOther:' Změřeno na RTX 3080; na tomto počítači to bude pomalejší.',dropP:'Přetáhni sem fotky nebo celé složky',dropSmall:'JPG, PNG, TIFF, ARW, DNG. Složky se projdou včetně podsložek. Pustit je můžeš kamkoli do okna.',
+cs:{queue:'Fronta',newBatch:'Nová dávka',side:'Přesunout panel na druhou stranu',openOut:'Otevřít složku',estCpu:' Nenašla se použitelná grafika, appka běží na procesoru: minuty na fotku. NVIDIA potřebuje řadu RTX 20 nebo novější s ovladačem 580+, Mac čip Apple Silicon.',estOther:' Změřeno na RTX 3080; na tomto počítači to bude pomalejší.',dropP:'Přetáhni sem fotky nebo celé složky',dropSmall:'JPG, PNG, TIFF, ARW, DNG. Složky se projdou včetně podsložek. Pustit je můžeš kamkoli do okna.',
  pickFiles:'Vybrat soubory',pickDir:'Vybrat složku',clear:'Vymazat frontu',clearTitle:'Odebere fotky ze seznamu, soubory na disku zůstanou',stop:'Zastavit',run:'Spustit',
  preset:'Režim',strength:'Síla odšumění',strengthHint:'Pod 100 % se část původního zrna vrátí, aby fotka nevypadala plasticky. Čas zpracování na tom nezávisí.',
  tile:'Velikost dlaždice',rec:'doporučeno',out:'Výstupní složka',model:'Model',loading:'Načítám…',prec:'Přesnost výpočtu',
@@ -290,7 +291,7 @@ cs:{addPh:'Přidat fotky',queue:'Fronta',newBatch:'Nová dávka',side:'Přesunou
  done:(d,t)=>`<b>${d}</b> / ${t} hotovo`,errs:e=>` · <b>${e}</b> chyb`,left:x=>` · zbývá asi <b>${x}</b>`,finishing:' · dokončuji rozpracované',waiting:q=>` · ${q} čeká na spuštění`,finished:' · fronta dokončena',
  stWait:'Čeká',stProc:'Zpracovává se',stDone:'Hotovo',stErr:'Chyba',noResp:'server neodpověděl',fullTitle:'Na celou obrazovku',viewFail:'Náhled se nepodařilo otevřít: ',loadFail:'Náhled se nepodařilo načíst.',
  dec:',',u:['h','min','s']},
-ru:{addPh:'Добавить фото',queue:'Очередь',newBatch:'Новая партия',side:'Переместить панель на другую сторону',openOut:'Открыть папку',estCpu:' Подходящая видеокарта не найдена, приложение работает на процессоре: минуты на фото. NVIDIA: RTX 20-й серии или новее с драйвером 580+; Mac: Apple Silicon.',estOther:' Измерено на RTX 3080; на этом компьютере будет медленнее.',dropP:'Перетащите сюда фото или целые папки',dropSmall:'JPG, PNG, TIFF, ARW, DNG. Папки просматриваются вместе с подпапками. Бросать можно в любое место окна.',
+ru:{queue:'Очередь',newBatch:'Новая партия',side:'Переместить панель на другую сторону',openOut:'Открыть папку',estCpu:' Подходящая видеокарта не найдена, приложение работает на процессоре: минуты на фото. NVIDIA: RTX 20-й серии или новее с драйвером 580+; Mac: Apple Silicon.',estOther:' Измерено на RTX 3080; на этом компьютере будет медленнее.',dropP:'Перетащите сюда фото или целые папки',dropSmall:'JPG, PNG, TIFF, ARW, DNG. Папки просматриваются вместе с подпапками. Бросать можно в любое место окна.',
  pickFiles:'Выбрать файлы',pickDir:'Выбрать папку',clear:'Очистить очередь',clearTitle:'Убирает фото из списка, файлы на диске остаются',stop:'Остановить',run:'Запустить',
  preset:'Режим',strength:'Сила шумоподавления',strengthHint:'Ниже 100 % часть исходного зерна возвращается, чтобы фото не выглядело пластиковым. На время обработки это не влияет.',
  tile:'Размер плитки',rec:'рекомендуется',out:'Папка для результатов',model:'Модель',loading:'Загрузка…',prec:'Точность вычислений',
@@ -303,7 +304,7 @@ ru:{addPh:'Добавить фото',queue:'Очередь',newBatch:'Нова�
  done:(d,t)=>`<b>${d}</b> / ${t} готово`,errs:e=>` · ошибок: <b>${e}</b>`,left:x=>` · осталось около <b>${x}</b>`,finishing:' · завершаю начатые',waiting:q=>` · ожидают запуска: ${q}`,finished:' · очередь завершена',
  stWait:'Ожидает',stProc:'Обработка',stDone:'Готово',stErr:'Ошибка',noResp:'сервер не ответил',fullTitle:'Во весь экран',viewFail:'Не удалось открыть просмотр: ',loadFail:'Не удалось загрузить просмотр.',
  dec:',',u:['ч','мин','с']},
-uk:{addPh:'Додати фото',queue:'Черга',newBatch:'Нова партія',side:'Перемістити панель на інший бік',openOut:'Відкрити теку',estCpu:' Придатної відеокарти не знайдено, застосунок працює на процесорі: хвилини на фото. NVIDIA: RTX 20-ї серії або новіша з драйвером 580+; Mac: Apple Silicon.',estOther:' Виміряно на RTX 3080; на цьому комп’ютері буде повільніше.',dropP:'Перетягніть сюди фото або цілі теки',dropSmall:'JPG, PNG, TIFF, ARW, DNG. Теки переглядаються разом із підтеками. Кидати можна будь-куди у вікно.',
+uk:{queue:'Черга',newBatch:'Нова партія',side:'Перемістити панель на інший бік',openOut:'Відкрити теку',estCpu:' Придатної відеокарти не знайдено, застосунок працює на процесорі: хвилини на фото. NVIDIA: RTX 20-ї серії або новіша з драйвером 580+; Mac: Apple Silicon.',estOther:' Виміряно на RTX 3080; на цьому комп’ютері буде повільніше.',dropP:'Перетягніть сюди фото або цілі теки',dropSmall:'JPG, PNG, TIFF, ARW, DNG. Теки переглядаються разом із підтеками. Кидати можна будь-куди у вікно.',
  pickFiles:'Вибрати файли',pickDir:'Вибрати теку',clear:'Очистити чергу',clearTitle:'Прибирає фото зі списку, файли на диску залишаються',stop:'Зупинити',run:'Запустити',
  preset:'Режим',strength:'Сила шумозаглушення',strengthHint:'Нижче 100 % частина початкового зерна повертається, щоб фото не виглядало пластиковим. На час обробки це не впливає.',
  tile:'Розмір плитки',rec:'рекомендовано',out:'Тека для результатів',model:'Модель',loading:'Завантаження…',prec:'Точність обчислень',
@@ -390,7 +391,6 @@ mix.oninput=()=>$('#mixv').textContent=mix.value+' %';
 /* ---- input: files, folders, drag and drop ---- */
 $('#pickFiles').onclick=e=>{e.stopPropagation();$('#file').click()};
 $('#pickDir').onclick=e=>{e.stopPropagation();$('#dir').click()};
-$('#addPh').onclick=()=>$('#file').click();
 drop.onclick=()=>$('#file').click();
 $('#file').onchange=e=>{add([...e.target.files]);e.target.value=''};
 $('#dir').onchange=e=>{const fs=[...e.target.files], pr=window.pickedRel; window.pickedRel=null;  // pickedRel: from window.py (WebKitGTK gives no relative path)
@@ -450,7 +450,7 @@ function summary(){
   const finished=done+err, left=queue.length+busy, running=busy&&!stopped, per=done+err>n0?(performance.now()-t0)/1000/(done+err-n0):0;  // real throughput (2 photos overlap)
   $('#sum').hidden=$('#progw').hidden=false; head();
   $('#sumt').innerHTML=T('done',done,total)+(err?T('errs',err):'')+(running?(per?T('left',fmt(left*per)):''):busy?T('finishing'):queue.length?T('waiting',queue.length):T('finished'));
-  $('#openOut').hidden=running||busy||!done; $('#addPh').hidden=!!(running||busy);
+  $('#openOut').hidden=running||busy||!done;
   $('#run').disabled=!queue.length||running; $('#stop').disabled=!running; $('#clear').disabled=items.every(i=>i.busy);
   $('#prog').style.transform=`scaleX(${finished/total})`;
 }
