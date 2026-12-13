@@ -420,7 +420,7 @@ $('#logPath').onfocus=e=>e.target.select();  // easy to copy
 $('#setBtn').onclick=()=>$('#settings').hidden=false;
 $('#setDone').onclick=()=>closeModal($('#settings'));
 $('#settings').onclick=e=>e.target===e.currentTarget&&closeModal($('#settings'));  // click beside the sheet
-addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#settings').hidden) closeModal($('#settings'))});
+addEventListener('keydown',e=>{if(e.key!=='Escape') return; if(listOpen()) closeLists(); else if(!$('#settings').hidden) closeModal($('#settings'))});  // Esc: the open list first, then the sheet
 applyLang();
 fetch('/api/config').then(r=>r.json()).then(c=>{$('#logPath').value=c.log||''; $('#osName').textContent=c.os||'';RAWS=new Set(c.raw); OKS=new Set([...c.raw,...c.img]); $('#file').accept=[...OKS].join(',');$('#out').value=c.out; $('#dev').textContent=c.gpu||(c.device==='mps'?'Apple GPU':'CPU'); $('#dev').classList.toggle('cpu',c.device==='cpu'); models=c.models; vram=c.vram; device=c.device||'cuda'; presets=c.presets;
   $('#tile').value=localStorage.tile||c.tile;
@@ -452,7 +452,10 @@ function renderModels(){
   }
 }
 function toggleModels(open){$('#modelList').hidden=!open; $('#modelBtn').setAttribute('aria-expanded',open)}
-$('#modelBtn').onclick=()=>toggleModels($('#modelList').hidden);
+$('#modelBtn').onclick=()=>{const o=$('#modelList').hidden; closeLists(); toggleModels(o)};
+function closeLists(){for(const k in PK) PK[k].open(false); toggleModels(false)}  // one list open at a time, anywhere
+const listOpen=()=>!!document.querySelector('.mlist:not([hidden]):not(#langList)');
+addEventListener('click',e=>{if(listOpen()&&!e.target.closest('.pick,.mlist')) closeLists()});  // click beside it closes it
 $('#prec').value=localStorage.prec||'auto'; $('#prec').onchange=e=>{localStorage.prec=e.target.value; if(e.target.value!=='auto') setPreset('custom'); else tileEst()};
 /* the side panel's dropdowns: a hidden <select> keeps the value, a button + list shows it with the same motion as the model list */
 const PK={};
@@ -461,7 +464,7 @@ function picker(id,parts){  // parts(option) -> [name, description]
   btn.className='pick'; btn.setAttribute('aria-expanded',false); btn.innerHTML='<span></span><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
   list.className='mlist'; list.hidden=true; sel.after(btn,list);
   const open=o=>{list.hidden=!o; btn.setAttribute('aria-expanded',o)};
-  btn.onclick=()=>{const o=list.hidden; for(const k in PK) PK[k].open(false); open(o)};  // one list open at a time
+  btn.onclick=()=>{const o=list.hidden; closeLists(); open(o)};
   const render=()=>{const cur=sel.selectedOptions[0]; btn.firstChild.textContent=cur?parts(cur)[0]:''; list.innerHTML='';
     for(const o of sel.options){const [n,d]=parts(o), b=document.createElement('button'); b.className='mopt'+(o===cur?' on':'');
       b.innerHTML='<b></b>'+(d?'<span></span>':''); b.querySelector('b').textContent=n; if(d) b.querySelector('span').textContent=d;

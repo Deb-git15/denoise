@@ -172,13 +172,17 @@ The server listens on `127.0.0.1` only and accepts requests only from its own pa
 
 ## Settings
 
+The side panel, top to bottom:
+
 | Option | What it does |
 |---|---|
+| Mode | *Fast*, *Balanced* or *Best quality* pick the model and flip averaging for you. *Custom*: you choose the model and precision. |
 | Denoise strength | Mixes the result with the original. Time does not depend on it. |
-| Precision | *Automatic*: JPG in fp16 (the difference to fp32 is under 0.2 levels of 255, invisible in JPG), RAW and TIFF in fp32 because they get edited further and shadows get pushed. |
-| Tile size | The photo is processed in pieces so it fits in GPU memory. Larger = faster, but more VRAM. Below the option is an estimate for your model. |
 | Model | See below. |
-| Language | English, Français, Čeština, Русский, Українська. |
+| Precision | *Automatic*: JPG in fp16 (the difference to fp32 is under 0.2 levels of 255, invisible in JPG), RAW and TIFF in fp32 because they get edited further and shadows get pushed. |
+| Tile size | The photo is processed in pieces so it fits in GPU memory. Larger = faster, but more VRAM. Below it: how much graphics memory it needs, out of what your card has. |
+
+**Settings** (gear at the bottom of the panel): language (English, Français, Čeština, Русский, Українська), the output folder (*Choose…* opens the system folder dialog) and the log. Next to it, the panel moves left or right and the app switches between dark and light. The first start asks for the language and the panel side.
 
 ## When something goes wrong
 

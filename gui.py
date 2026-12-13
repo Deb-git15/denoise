@@ -49,14 +49,18 @@ LOGDIR = (Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")
           else Path.home() / "Library" / "Logs" / "Denoise" if sys.platform == "darwin" else cache)
 LOGDIR.mkdir(parents=True, exist_ok=True)
 LOG = LOGDIR / "denoise.log"
-if LOG.exists() and LOG.stat().st_size > 2_000_000: LOG.replace(LOG.with_suffix(".old.log"))  # keep it small enough to e-mail
+with contextlib.suppress(OSError):  # Windows: another running copy holds it open, then just keep appending
+    if LOG.exists() and LOG.stat().st_size > 2_000_000: LOG.replace(LOG.with_suffix(".old.log"))  # keep it small enough to e-mail
 class Tee:
     """Console output also goes to the log (Windows has no launcher that could redirect it)."""
-    def __init__(self, *outs): self.outs = [o for o in outs if o]
+    def __init__(self, con, log): self.con, self.log = con, log
     def write(self, x):
-        for o in self.outs: o.write(x); o.flush()
+        self.log.write(x); self.log.flush()
+        if self.con:
+            with contextlib.suppress(Exception): self.con.write(x); self.con.flush()  # a console that can't print a file name must not break the request
         return len(x)
     def flush(self): pass
+    def __getattr__(self, a): return getattr(self.con or self.log, a)  # isatty, encoding, fileno... for libraries that ask
 _log = open(LOG, "a", encoding="utf-8", errors="replace")
 sys.stdout, sys.stderr = Tee(sys.__stdout__, _log), Tee(sys.__stderr__, _log)
 print(f"\n=== Denoise {time.strftime('%Y-%m-%d %H:%M:%S')} | {system_name()} | Python {sys.version.split()[0]} | torch {torch.__version__} | "
@@ -64,7 +68,7 @@ print(f"\n=== Denoise {time.strftime('%Y-%m-%d %H:%M:%S')} | {system_name()} | P
 
 def reveal(path):
     """Show a file or folder in the system file manager."""
-    if sys.platform == "win32": subprocess.Popen(["explorer", f"/select,{path}"] if path.is_file() else ["explorer", str(path)])
+    if sys.platform == "win32": subprocess.Popen(["explorer", "/select,", str(path)] if path.is_file() else ["explorer", str(path)])
     elif sys.platform == "darwin": subprocess.Popen(["open", "-R", str(path)] if path.is_file() else ["open", str(path)])
     else: subprocess.Popen(["xdg-open", str(path.parent if path.is_file() else path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -214,7 +218,8 @@ class H(BaseHTTPRequestHandler):
             if u.path != "/api/process": return self.send(404, {"error": "not found"})
             name = Path(q["name"][0]).name
             if not name: raise ValueError("missing file name")
-            mix = min(max(float(q.get("mix", ["1"])[0]), 0), 1)
+            mix = float(q.get("mix", ["1"])[0])
+            if not 0 <= mix <= 1: raise ValueError(f"mix must be 0 to 1: {mix}")  # also catches nan
             quality = min(max(int(q.get("quality", ["95"])[0]), 50), 100)
             prec = q.get("prec", ["auto"])[0]
             if prec not in ("auto", "fp16", "fp32"): raise ValueError(f"unknown precision: {prec}")
@@ -248,7 +253,7 @@ class H(BaseHTTPRequestHandler):
             SAVING.add(uid); threading.Thread(target=save_full, args=(uid, before, after), daemon=True).start()
             self.send(200, {"out": str(dst), "id": uid, "secs": round(time.perf_counter() - t0 - sum(waited), 2)})  # work only, not queueing
         except Exception as e:
-            import traceback; traceback.print_exc()  # into the launcher's log (~/.cache/denoise-app.log): the page only shows the message
+            import traceback; traceback.print_exc()  # into denoise.log (LOG): the page only shows the message
             self.send(400, {"error": str(e)})
 
 if __name__ == "__main__":

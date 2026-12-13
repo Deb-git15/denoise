@@ -172,12 +172,17 @@ Server poslouchá jen na `127.0.0.1` a přijímá požadavky jen z vlastní str�
 
 ## Nastavení
 
+Boční panel shora dolů:
+
 | Volba | Co dělá |
 |---|---|
+| Režim | *Rychlý*, *Vyvážený* a *Nejvyšší kvalita* vyberou model a průměrování převrácených fotek za tebe. *Vlastní*: model a přesnost si zvolíš sám. |
 | Síla odšumění | Míchá výsledek s originálem. Čas na ní nezávisí. |
-| Přesnost výpočtu | *Automaticky*: JPG v fp16 (rozdíl proti fp32 je pod 0,2 úrovně z 255, v JPG neviditelný), RAW a TIFF v fp32, protože se dál upravují a tlačí stíny. |
-| Velikost dlaždice | Fotka se počítá po kusech, aby se vešla do paměti grafiky. Větší = rychlejší, ale víc VRAM. Pod volbou je odhad pro tvůj model. |
 | Model | Viz níže. |
+| Přesnost výpočtu | *Automaticky*: JPG v fp16 (rozdíl proti fp32 je pod 0,2 úrovně z 255, v JPG neviditelný), RAW a TIFF v fp32, protože se dál upravují a tlačí stíny. |
+| Velikost dlaždice | Fotka se počítá po kusech, aby se vešla do paměti grafiky. Větší = rychlejší, ale víc VRAM. Pod volbou je, kolik paměti grafiky potřebuje z toho, co má tvoje karta. |
+
+**Nastavení** (ozubené kolo dole v panelu): jazyk (English, Français, Čeština, Русский, Українська), výstupní složka (*Vybrat…* otevře systémové okno pro výběr složky) a log. Vedle něj se panel přesouvá doleva nebo doprava a appka přepíná tmavý a světlý režim. Při prvním spuštění se appka zeptá na jazyk a stranu panelu.
 
 ## Když se něco pokazí
 
