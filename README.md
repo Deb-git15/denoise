@@ -117,7 +117,7 @@ You need [uv](https://docs.astral.sh/uv/getting-started/installation/) (it downl
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
-git clone https://github.com/<user>/denoise.git
+git clone https://github.com/Deb-git15/denoise.git
 cd denoise
 ./install.sh
 ```
@@ -130,7 +130,7 @@ Apple Silicon (M1 or newer), macOS 12.3 or newer:
 
 ```bash
 curl -LsSf https://astral.sh/uv/install.sh | sh
-git clone https://github.com/<user>/denoise.git
+git clone https://github.com/Deb-git15/denoise.git
 cd denoise
 ./install.sh
 ```
@@ -143,7 +143,7 @@ You need Windows 10/11, an NVIDIA GPU with a current driver (CUDA 13), [Git](htt
 
 ```powershell
 powershell -ExecutionPolicy Bypass -c "irm https://astral.sh/uv/install.ps1 | iex"
-git clone https://github.com/<user>/denoise.git
+git clone https://github.com/Deb-git15/denoise.git
 cd denoise
 powershell -ExecutionPolicy Bypass -File install.ps1
 ```
